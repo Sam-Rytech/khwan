@@ -11,7 +11,7 @@
     "build": "vite build -c vite.g2.config.ts && vite build -c vite.miniapp.config.ts",
     "start": "tsx server/src/index.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.server.json --noEmit",
-    "pack:ehpk": "npm run build && evenhub pack app/app.json dist/g2 -o khwan.ehpk",
+    "pack:ehpk": "vite build -c vite.g2.config.ts --mode ehpk --base ./ --outDir ../dist/ehpk && evenhub pack app/app.json dist/ehpk -o khwan.ehpk",
     "check": "tsx scripts/check-initdata.ts && tsx scripts/check-orders.ts && tsx scripts/check-staff.ts && tsx scripts/check-gram.ts"
   },
   "dependencies": {
