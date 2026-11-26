@@ -30,6 +30,10 @@ db.exec(`
     collected_at  INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS orders_queue ON orders (branch_id, status, created_at);
+  CREATE TABLE IF NOT EXISTS settings (
+    key   TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS devices (
     token      TEXT PRIMARY KEY,
     chat_id    INTEGER NOT NULL,
@@ -61,5 +65,18 @@ export const devices = {
   },
   removeByChat(chatId: number) {
     db.prepare('DELETE FROM devices WHERE chat_id = ?').run(chatId);
+  },
+  /** Has this Telegram user paired glasses (i.e. is staff)? */
+  isStaff(userId: number): boolean {
+    return !!db.prepare('SELECT 1 FROM devices WHERE chat_id = ? LIMIT 1').get(userId);
+  },
+};
+
+export const settings = {
+  get(key: string): string | undefined {
+    return (db.prepare('SELECT value FROM settings WHERE key = ?').get(key) as { value: string } | undefined)?.value;
+  },
+  set(key: string, value: string) {
+    db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').run(key, value);
   },
 };

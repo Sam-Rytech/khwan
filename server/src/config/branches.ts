@@ -15,6 +15,7 @@ export interface Branch {
   name: string;
   city: string;
   currency: Currency;
+  tz: string; // for times in staff messages
   channels: Channel[];
   menu: MenuEntry[];
 }
@@ -25,6 +26,7 @@ export const BRANCHES: Record<string, Branch> = {
     name: 'Oshxona',
     city: 'Tashkent',
     currency: 'UZS',
+    tz: 'Asia/Tashkent',
     channels: ['tg_miniapp', 'tg_business'],
     menu: [
       { sku: 'plov', name: 'Plov', price: 45_000, aliases: ['plov', 'osh', 'pilaf'] },
@@ -41,6 +43,7 @@ export const BRANCHES: Record<string, Branch> = {
     name: 'Oshxona Lagos',
     city: 'Lagos',
     currency: 'NGN',
+    tz: 'Africa/Lagos',
     channels: ['whatsapp'],
     menu: [
       { sku: 'plov', name: 'Plov', price: 4_500, aliases: ['plov', 'pilaf'] },

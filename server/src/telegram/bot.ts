@@ -6,6 +6,7 @@ import { branch, formatMoney } from '../config/branches.js';
 import { devices } from '../db.js';
 import type { Hub } from '../hub.js';
 import type { Order, OrderEvent, Orders } from '../orders.js';
+import { attachStaffMirror } from './staff.js';
 
 export function itemsLine(o: Order): string {
   return o.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
@@ -78,10 +79,13 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
     bot.api.sendMessage(o.customerRef.chatId, text).catch((e) => console.warn('[telegram] notify', o.code, e.message));
   });
 
+  attachStaffMirror(bot, orders);
+
   bot.catch((e) => console.error('[telegram]', e.message));
   void bot.api.setMyCommands([
     { command: 'start', description: 'Open the menu' },
     { command: 'pair', description: 'Staff: pair glasses with a code' },
+    { command: 'staffhere', description: 'Staff: send tickets to this group' },
   ]);
   if (publicUrl.startsWith('https://')) {
     void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Menu', web_app: { url: appUrl } } }).catch(() => {});
