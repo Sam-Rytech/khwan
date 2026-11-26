@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Oshxona · Menu</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+      :root {
+        --bg: var(--tg-theme-bg-color, #fbf7f0);
+        --bg2: var(--tg-theme-secondary-bg-color, #f2ebdf);
+        --text: var(--tg-theme-text-color, #1f1a14);
+        --hint: var(--tg-theme-hint-color, #8a7f70);
+        --accent: var(--tg-theme-button-color, #b5541c);
+        --accent-text: var(--tg-theme-button-text-color, #ffffff);
+        --line: color-mix(in srgb, var(--text) 10%, transparent);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; background: var(--bg); color: var(--text); }
+      body { font: 16px/1.4 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; padding: 0 16px 120px; }
+      header { padding: 20px 0 12px; }
+      header h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
+      header p { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+      .menu { list-style: none; margin: 0; padding: 0; }
+      .item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+      .item .info { flex: 1; min-width: 0; }
+      .item .name { font-weight: 600; }
+      .item .price { color: var(--hint); font-size: 14px; font-variant-numeric: tabular-nums; }
+      .stepper { display: flex; align-items: center; gap: 4px; }
+      .stepper button {
+        width: 36px; height: 36px; border-radius: 10px; border: 0; font-size: 20px; line-height: 1;
+        background: var(--bg2); color: var(--text); cursor: pointer;
+      }
+      .stepper button.add { background: var(--accent); color: var(--accent-text); }
+      .stepper .qty { min-width: 24px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--hint); margin: 24px 0 8px; }
+      .pay label {
+        display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px;
+        background: var(--bg2); margin-bottom: 8px; cursor: pointer;
+      }
+      .pay label.off { opacity: 0.5; cursor: default; }
+      .pay small { display: block; color: var(--hint); }
+      .total { display: flex; justify-content: space-between; font-weight: 600; margin-top: 16px; font-variant-numeric: tabular-nums; }
+      #fallback {
+        position: fixed; left: 16px; right: 16px; bottom: 16px; height: 52px; border: 0; border-radius: 14px;
+        background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; display: none;
+      }
+      #fallback:disabled { opacity: 0.5; }
+      .done { text-align: center; padding-top: 72px; }
+      .done .code { font-size: 56px; font-weight: 700; letter-spacing: -0.02em; }
+      .err { color: #c0392b; font-size: 14px; min-height: 20px; margin-top: 8px; }
+    </style>
+  </head>
+  <body>
+    <div id="root"><header><h1>Loading menu…</h1></header></div>
+    <button id="fallback" type="button"></button>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

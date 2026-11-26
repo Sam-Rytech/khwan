@@ -1,0 +1,91 @@
+// Telegram bot (grammY): /start with the Mini App button, /pair for the glasses,
+// and customer notices for orders that came from Telegram.
+
+import { Bot, InlineKeyboard } from 'grammy';
+import { branch, formatMoney } from '../config/branches.js';
+import { devices } from '../db.js';
+import type { Hub } from '../hub.js';
+import type { Order, OrderEvent, Orders } from '../orders.js';
+
+export function itemsLine(o: Order): string {
+  return o.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
+}
+
+function payLine(o: Order): string {
+  const total = formatMoney(o.totalFiat, o.currency);
+  if (o.payStatus === 'paid') return `Paid ✓ (${total})`;
+  if (o.payMode === 'pickup_cash') return `Pay at pickup: ${total} cash`;
+  if (o.payMode === 'pickup_gram') return `Pay at pickup: ${total} (cash or Gram)`;
+  return `Total ${total}, waiting for Gram payment`;
+}
+
+/** Customer-facing text for each event. Returns null when nothing should be sent. */
+export function customerText(o: Order, ev: OrderEvent): string | null {
+  const b = branch(o.branchId);
+  switch (ev) {
+    case 'created':
+      return [`Order ${o.code} received at ${b.name} ✓`, itemsLine(o), payLine(o), '', 'We will message you when it is ready.'].join('\n');
+    case 'ready':
+      return [`Order ${o.code} is ready! 🍽`, `Come to the counter at ${b.name}.`, o.payStatus === 'paid' ? '' : payLine(o)]
+        .filter(Boolean)
+        .join('\n');
+    case 'out_of_stock':
+      return `Sorry, part of order ${o.code} is out of stock. Staff will sort it out with you at the counter, or reply here.`;
+    case 'delayed':
+      return `Order ${o.code} needs about 10 more minutes. Sorry for the wait!`;
+    case 'paid':
+      return `Payment for ${o.code} received ✓`;
+    case 'cancelled':
+      return `Order ${o.code} was cancelled. Reply here if this is a mistake.`;
+    case 'collected':
+      return `Enjoy your meal! Thanks for ordering at ${b.name}.`;
+  }
+}
+
+export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: string): Bot {
+  const bot = new Bot(token);
+  const appUrl = `${publicUrl.replace(/\/$/, '')}/app/`;
+
+  bot.command('start', (ctx) => {
+    const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu 🍚', appUrl) : undefined;
+    return ctx.reply(
+      [
+        `Assalomu alaykum! This is *${branch('tashkent').name}*, plov house in Tashkent.`,
+        'Tap *Open menu* to order. We message you here when it is ready.',
+      ].join('\n'),
+      { parse_mode: 'Markdown', reply_markup: kb },
+    );
+  });
+
+  bot.command('pair', (ctx) => {
+    const [rawCode, branchId] = (ctx.match ?? '').trim().split(/\s+/);
+    const code = (rawCode ?? '').replace(/\D/g, '');
+    if (code.length !== 6) return ctx.reply('Send the 6-digit code from the glasses, e.g. `/pair 123456`.', { parse_mode: 'Markdown' });
+    const r = hub.claimPair(code, ctx.chat.id, ctx.from?.first_name ?? 'glasses', branchId || undefined);
+    return ctx.reply(r.ok ? 'Glasses paired ✓ New orders will appear on them.' : r.reason);
+  });
+
+  bot.command('unpair', (ctx) => {
+    devices.removeByChat(ctx.chat.id);
+    return ctx.reply('All glasses unpaired from this chat.');
+  });
+
+  // Customer notices for Mini App orders. (Business DMs and WhatsApp reply on their own channel: R3/R4.)
+  orders.on('change', (o: Order, ev: OrderEvent) => {
+    if (o.channel !== 'tg_miniapp' || !o.customerRef.chatId) return;
+    const text = customerText(o, ev);
+    if (!text) return;
+    bot.api.sendMessage(o.customerRef.chatId, text).catch((e) => console.warn('[telegram] notify', o.code, e.message));
+  });
+
+  bot.catch((e) => console.error('[telegram]', e.message));
+  void bot.api.setMyCommands([
+    { command: 'start', description: 'Open the menu' },
+    { command: 'pair', description: 'Staff: pair glasses with a code' },
+  ]);
+  if (publicUrl.startsWith('https://')) {
+    void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Menu', web_app: { url: appUrl } } }).catch(() => {});
+  }
+  void bot.start({ drop_pending_updates: true, onStart: (me) => console.log(`[telegram] @${me.username} polling`) });
+  return bot;
+}
