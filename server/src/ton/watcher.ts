@@ -1,10 +1,13 @@
-// Polls the shop's testnet wallet (TON Center v3) and marks orders PAID when a
-// transfer with comment "KHWAN-<orderId>" and enough value arrives.
-// Endpoint shape confirmed Thu 26 Nov: in_msg.value, in_msg.message_content.decoded.comment.
+// Polls the shop's testnet wallet and marks orders PAID when a transfer with
+// comment "KHWAN-<orderId>" and enough value arrives.
+//
+// Source: TON Center **v2** getTransactions (reads the chain via liteservers).
+// v3 is an index and was seen lagging on testnet (Thu 26 Nov: a confirmed
+// payment stayed invisible in v3 for minutes), so it is only a fallback.
 
 import type { Orders } from '../orders.js';
 
-const API = process.env.TON_API ?? 'https://testnet.toncenter.com/api/v3';
+const BASE = process.env.TON_API_BASE ?? 'https://testnet.toncenter.com/api';
 const EVERY_MS = 5_000;
 
 export interface IncomingTransfer {
@@ -34,6 +37,20 @@ export function matchPayments(
   return out;
 }
 
+/** v2 getTransactions: result[].in_msg.{source,value,message}, transaction_id.hash. */
+export function parseToncenterV2(json: any): IncomingTransfer[] {
+  const out: IncomingTransfer[] = [];
+  for (const tx of json?.result ?? []) {
+    const m = tx.in_msg;
+    if (!m || !m.source) continue; // external messages have no source
+    if (tx.aborted === true) continue;
+    if (typeof m.message !== 'string' || !m.message) continue;
+    out.push({ hash: String(tx.transaction_id?.hash ?? ''), value: BigInt(m.value ?? '0'), comment: m.message });
+  }
+  return out;
+}
+
+/** v3 transactions (fallback): in_msg.value, in_msg.message_content.decoded.comment. */
 export function parseToncenter(json: any): IncomingTransfer[] {
   const out: IncomingTransfer[] = [];
   for (const tx of json?.transactions ?? []) {
@@ -54,12 +71,20 @@ export function startWatcher(orders: Orders, address: string) {
     if (busy) return;
     busy = true;
     try {
-      const url = `${API}/transactions?account=${encodeURIComponent(address)}&limit=50&sort=desc`;
       const headers: Record<string, string> = {};
       if (process.env.TONCENTER_KEY) headers['X-API-Key'] = process.env.TONCENTER_KEY;
-      const res = await fetch(url, { headers });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const transfers = parseToncenter(await res.json());
+      let transfers: IncomingTransfer[];
+      try {
+        const res = await fetch(`${BASE}/v2/getTransactions?address=${encodeURIComponent(address)}&limit=50`, { headers });
+        const j = (await res.json()) as any;
+        if (!res.ok || j.ok === false) throw new Error(`v2 HTTP ${res.status} ${j.error ?? ''}`);
+        transfers = parseToncenterV2(j);
+      } catch (e) {
+        // Fallback to the v3 index (may lag, but better than nothing).
+        const res = await fetch(`${BASE}/v3/transactions?account=${encodeURIComponent(address)}&limit=50&sort=desc`, { headers });
+        if (!res.ok) throw new Error(`${(e as Error).message}; v3 HTTP ${res.status}`);
+        transfers = parseToncenter(await res.json());
+      }
       const hits = matchPayments(transfers, (id) => {
         const o = orders.get(id);
         if (!o || !o.gram) return null;

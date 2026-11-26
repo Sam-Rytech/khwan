@@ -70,6 +70,22 @@ check('tiny orders cost at least 0.01', Q.quoteNano(1, 'UZS') === 10_000_000n);
   check('parse: keeps comment transfers, skips aborted/external/empty', t.length === 1 && t[0].comment === 'KHWAN-7' && t[0].value === 1_890_000_000n);
 }
 
+// Parsing v2 getTransactions (the real KHWAN-6 payment, Thu 21:59:56)
+{
+  const t = W.parseToncenterV2({
+    ok: true,
+    result: [
+      { transaction_id: { hash: 'lr33pp4f' }, in_msg: { source: 'EQAJ9hCYqf', value: '120000000', message: 'KHWAN-6' } },
+      { transaction_id: { hash: 'x' }, aborted: true, in_msg: { source: 'EQ', value: '1', message: 'KHWAN-7' } },
+      { transaction_id: { hash: 'y' }, in_msg: { source: '', value: '0', message: '' } },
+      { transaction_id: { hash: 'z' }, in_msg: { source: 'EQ', value: '5', message: '' } },
+    ],
+  });
+  check('parse v2: real KHWAN-6 payment, skips aborted/external/no-comment', t.length === 1 && t[0].comment === 'KHWAN-6' && t[0].value === 120_000_000n && t[0].hash === 'lr33pp4f');
+  const hit = W.matchPayments(t, (id) => (id === 6 ? { amountNano: '120000000', paid: false } : null));
+  check('KHWAN-6 0.12 Gram matches its order', hit.length === 1 && hit[0].orderId === 6);
+}
+
 // Orders: prepay starts pending with the quote attached BEFORE "created" is announced
 {
   const orders = new Orders();

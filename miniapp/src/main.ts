@@ -60,51 +60,47 @@ function esc(s: string) {
 }
 
 // ---------------- TON Connect (testnet) ----------------
+//
+// Phones only let a page open another app from a direct tap, and Telegram needs
+// twaReturnUrl so the wallet can hand control back. So payment is explicit taps:
+// [Connect wallet] → wallet app → back → [Pay 1.00 Gram] → wallet app → back.
+
+const BOT_USERNAME = (import.meta.env.VITE_BOT_USERNAME as string | undefined) ?? 'KhwanKitchenBot';
+const TESTNET = '-3' as const; // CHAIN.TESTNET
+const PAY_TIMEOUT_MS = 3 * 60_000;
 
 // Loaded on first Gram use only: keeps the menu fast for cash orders.
 let ton: TonConnectUI | null = null;
 async function tonUI(): Promise<TonConnectUI> {
   if (!ton) {
     const { TonConnectUI } = await import('@tonconnect/ui');
-    ton = new TonConnectUI({ manifestUrl: `${location.origin}/app/tonconnect-manifest.json` });
+    ton = new TonConnectUI({
+      manifestUrl: `${location.origin}/app/tonconnect-manifest.json`,
+      actionsConfiguration: { twaReturnUrl: `https://t.me/${BOT_USERNAME}`, returnStrategy: 'back' },
+    });
   }
   return ton;
 }
-const TESTNET = '-3' as const; // CHAIN.TESTNET
 
-/** Make sure a wallet is connected; opens the TON Connect modal if needed. */
-async function ensureWallet(): Promise<boolean> {
-  const ui = await tonUI();
-  if (ui.connected) return true;
-  await ui.openModal();
-  return new Promise((resolve) => {
-    const off = ui.onStatusChange((w) => {
-      if (w) {
-        off();
-        resolve(true);
-      }
-    });
-    ui.onModalStateChange((s) => {
-      if (s.status === 'closed' && !ui.connected) {
-        off();
-        resolve(false);
-      }
-    });
-  });
+function shortAddr(a: string): string {
+  return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
 }
 
-/** Send the transfer. Money goes customer → shop wallet directly; network is forced to testnet. */
-async function sendGram(p: PayRequest): Promise<{ ok: boolean; error?: string }> {
+/** Send the transfer (wallet must already be connected). Money goes customer → shop directly. */
+async function payGram(ui: TonConnectUI, p: PayRequest): Promise<{ ok: boolean; error?: string }> {
   try {
-    if (!(await ensureWallet())) return { ok: false, error: 'No wallet connected.' };
-    await (await tonUI()).sendTransaction({
-      validUntil: p.validUntil,
-      network: TESTNET as any,
-      messages: [{ address: p.address, amount: p.amountNano, payload: p.payload }],
-    });
+    await Promise.race([
+      ui.sendTransaction({
+        validUntil: p.validUntil,
+        network: TESTNET as any,
+        messages: [{ address: p.address, amount: p.amountNano, payload: p.payload }],
+      }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), PAY_TIMEOUT_MS)),
+    ]);
     return { ok: true };
   } catch (e) {
     const msg = String((e as Error)?.message ?? e);
+    if (msg === 'timeout') return { ok: false, error: 'No answer from the wallet. Open your wallet app, then try again.' };
     if (/reject|declin|cancel/i.test(msg)) return { ok: false, error: 'Payment cancelled in the wallet.' };
     if (/network|chain/i.test(msg)) return { ok: false, error: 'Switch your wallet to TESTNET and try again.' };
     return { ok: false, error: msg.slice(0, 160) };
@@ -204,43 +200,94 @@ async function checkout() {
   setBusy(true);
   const body: CheckoutRequest = { initData: tg?.initData ?? '', branchId: menu.id, cart: [...cart].map(([sku, qty]) => ({ sku, qty })), payMode };
   const res = await post<CheckoutResponse>('/api/order', body);
+  setBusy(false);
   if (!res.ok) {
-    setBusy(false);
     tg?.HapticFeedback?.notificationOccurred('error');
     return renderMenu(res.error ?? 'Something went wrong.');
   }
   cart.clear();
-  if (res.pay) {
-    // Prepay: the order exists (kitchen sees PAYING…); now the wallet transfer.
-    const r = await sendGram(res.pay);
-    setBusy(false);
-    return renderDone(res.code!, `${fmt(res.total!, res.currency)} · ${res.pay.amountLabel}`, r.ok ? 'sent' : 'failed', r.error, res.pay.orderId);
-  }
-  setBusy(false);
   tg?.HapticFeedback?.notificationOccurred('success');
+  // Prepay: the order exists (kitchen sees WAITING FOR GRAM); payment is the next, explicit tap.
+  if (res.pay) return renderPay(res.code!, res.total!, res.currency!, res.pay);
   renderDone(res.code!, `${fmt(res.total!, res.currency)} · pay at pickup`, 'none');
 }
 
 // ---------------- done / pay screens ----------------
 
-function renderDone(code: string, line: string, pay: 'none' | 'sent' | 'failed', error?: string, orderId?: number) {
+function renderDone(code: string, line: string, pay: 'none' | 'sent') {
   const msg =
     pay === 'sent'
-      ? 'Payment sent ✓ The kitchen sees it as soon as it lands on chain (a few seconds).'
-      : pay === 'failed'
-        ? `Not paid yet: ${esc(error ?? '')} Your order is saved; use “Pay now” below or in the chat.`
-        : 'We’ll message you in this chat when it’s ready.';
+      ? 'Payment sent. The kitchen sees PAID as soon as it lands on chain (a few seconds).'
+      : 'We’ll message you in this chat when it’s ready.';
   root.innerHTML = `<div class="done">
       <p>Your order</p>
       <div class="code">${esc(code)}</div>
       <p>${esc(line)}</p>
       <p style="color:var(--hint)">${msg}</p>
     </div>`;
-  if (pay === 'failed' && orderId) {
-    mainAction = () => void openPayPage(orderId);
-    setButton('Pay now with Gram');
-  } else setButton(null);
-  tg?.HapticFeedback?.notificationOccurred(pay === 'failed' ? 'warning' : 'success');
+  setButton(null);
+}
+
+let offWallet: (() => void) | null = null;
+
+/** Pay screen: shows the wallet state and offers exactly one next tap. */
+async function renderPay(code: string, total: number, currency: string, p: PayRequest) {
+  root.innerHTML = `<div class="done">
+      <p>Pay for order</p>
+      <div class="code">${esc(code)}</div>
+      <p>${fmt(total, currency)} ≈ <b>${esc(p.amountLabel)}</b></p>
+      <p style="color:var(--hint)">TON testnet · demo rate · goes straight to the shop’s wallet</p>
+      <p id="wallet" class="note"></p>
+      <div class="err" role="alert"></div>
+    </div>`;
+  setButton('Loading wallet…', false);
+  const ui = await tonUI();
+  const walletEl = root.querySelector('#wallet') as HTMLElement;
+  const errEl = root.querySelector('.err') as HTMLElement;
+
+  const update = () => {
+    const w = ui.wallet;
+    if (!w) {
+      walletEl.textContent = 'No wallet connected yet.';
+      mainAction = () => {
+        errEl.textContent = '';
+        void ui.openModal();
+      };
+      return setButton('Connect wallet');
+    }
+    const addr = shortAddr(w.account.address);
+    if (w.account.chain !== TESTNET) {
+      walletEl.textContent = `Connected ${w.device.appName} is on MAINNET.`;
+      errEl.textContent = 'Switch the wallet app to Testnet, then reconnect.';
+      mainAction = () => void ui.disconnect();
+      return setButton('Disconnect wallet');
+    }
+    walletEl.textContent = `${w.device.appName} · testnet · ${addr}`;
+    mainAction = async () => {
+      if (busy) return;
+      errEl.textContent = '';
+      setBusy(true);
+      const s = await payGram(ui, p);
+      setBusy(false);
+      if (s.ok) {
+        offWallet?.();
+        renderDone(code, `${fmt(total, currency)} · ${p.amountLabel}`, 'sent');
+        tg?.HapticFeedback?.notificationOccurred('success');
+      } else {
+        errEl.textContent = s.error ?? 'Payment failed';
+        tg?.HapticFeedback?.notificationOccurred('warning');
+      }
+    };
+    setButton(`Pay ${p.amountLabel}`);
+  };
+
+  offWallet?.();
+  offWallet = ui.onStatusChange(update);
+  // Restoring an earlier session can hang forever when some wallet bridges are
+  // unreachable (seen: ISP blocking a bridge host). Never block the screen on it:
+  // draw now; onStatusChange redraws if the old connection comes back.
+  await Promise.race([ui.connectionRestored.catch(() => false), new Promise((r) => setTimeout(r, 1500))]);
+  update();
 }
 
 async function openPayPage(orderId: number) {
@@ -250,26 +297,10 @@ async function openPayPage(orderId: number) {
     { initData: tg?.initData ?? '' },
   );
   if (!r.ok || !r.pay) {
-    root.innerHTML = `<div class="done"><p>${r.paid ? 'Already paid ✓' : 'Payment unavailable'}</p><p style="color:var(--hint)">${esc(r.error ?? '')}</p></div>`;
+    root.innerHTML = `<div class="done"><p>${r.paid ? 'Already paid' : 'Payment unavailable'}</p><p style="color:var(--hint)">${esc(r.error ?? '')}</p></div>`;
     return setButton(null);
   }
-  const p = r.pay;
-  root.innerHTML = `<div class="done">
-      <p>Pay for order</p>
-      <div class="code">${esc(r.code!)}</div>
-      <p>${fmt(r.total!, r.currency)} ≈ <b>${esc(p.amountLabel)}</b></p>
-      <p style="color:var(--hint)">TON testnet · demo rate · goes straight to the shop’s wallet</p>
-      <div class="err" role="alert"></div>
-    </div>`;
-  mainAction = async () => {
-    if (busy) return;
-    setBusy(true);
-    const s = await sendGram(p);
-    setBusy(false);
-    if (s.ok) renderDone(r.code!, `${fmt(r.total!, r.currency)} · ${p.amountLabel}`, 'sent');
-    else (root.querySelector('.err') as HTMLElement).textContent = s.error ?? 'Payment failed';
-  };
-  setButton(`Pay ${p.amountLabel}`);
+  return renderPay(r.code!, r.total!, r.currency!, r.pay);
 }
 
 async function boot() {
