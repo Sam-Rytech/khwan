@@ -3,10 +3,18 @@
 
 import { Bot, InlineKeyboard } from 'grammy';
 import { branch, formatMoney } from '../config/branches.js';
+import { formatGram } from '../ton/quote.js';
 import { devices } from '../db.js';
 import type { Hub } from '../hub.js';
 import type { Order, OrderEvent, Orders } from '../orders.js';
 import { attachStaffMirror } from './staff.js';
+
+/** Offer "Pay now" when a Gram order is still unpaid: on receipt (prepay) and when ready (pickup). */
+export function payNowWanted(o: Order, ev: OrderEvent): boolean {
+  if (o.payStatus === 'paid' || !o.gram) return false;
+  if (ev === 'created') return o.payMode === 'prepay_gram';
+  return ev === 'ready' || ev === 'delayed';
+}
 
 export function itemsLine(o: Order): string {
   return o.items.map((i) => `${i.qty}× ${i.name}`).join(', ');
@@ -14,10 +22,11 @@ export function itemsLine(o: Order): string {
 
 function payLine(o: Order): string {
   const total = formatMoney(o.totalFiat, o.currency);
+  const gram = o.gram ? ` ≈ ${formatGram(o.gram.amountNano)} (testnet, demo rate)` : '';
   if (o.payStatus === 'paid') return `Paid ✓ (${total})`;
   if (o.payMode === 'pickup_cash') return `Pay at pickup: ${total} cash`;
-  if (o.payMode === 'pickup_gram') return `Pay at pickup: ${total} (cash or Gram)`;
-  return `Total ${total}, waiting for Gram payment`;
+  if (o.payMode === 'pickup_gram') return `Pay at pickup: ${total}${gram}. Tap "Pay now" any time, or pay cash.`;
+  return `Total ${total}${gram}. Waiting for your Gram payment.`;
 }
 
 /** Customer-facing text for each event. Returns null when nothing should be sent. */
@@ -76,7 +85,14 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
     if (o.channel !== 'tg_miniapp' || !o.customerRef.chatId) return;
     const text = customerText(o, ev);
     if (!text) return;
-    bot.api.sendMessage(o.customerRef.chatId, text).catch((e) => console.warn('[telegram] notify', o.code, e.message));
+    // "Pay now" opens the Mini App payment page for this order (TON Connect, testnet).
+    const kb =
+      payNowWanted(o, ev) && publicUrl.startsWith('https://')
+        ? new InlineKeyboard().webApp('Pay now with Gram 💎', `${appUrl}?pay=${o.id}`)
+        : undefined;
+    bot.api
+      .sendMessage(o.customerRef.chatId, text, { reply_markup: kb })
+      .catch((e) => console.warn('[telegram] notify', o.code, e.message));
   });
 
   attachStaffMirror(bot, orders);

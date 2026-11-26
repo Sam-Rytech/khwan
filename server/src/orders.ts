@@ -21,6 +21,14 @@ export interface OrderItem {
   price: number;
 }
 
+/** Gram payment expected/received for an order (R2, testnet). */
+export interface GramInfo {
+  amountNano: string;
+  comment: string;
+  address: string;
+  txHash?: string;
+}
+
 export interface CustomerRef {
   chatId?: number; // tg_miniapp
   bcId?: string; // tg_business connection id
@@ -43,6 +51,7 @@ export interface Order {
   status: OrderStatus;
   note: string;
   staffMsgId: number | null;
+  gram: GramInfo | null;
   createdAt: number;
   readyAt: number;
   collectedAt: number;
@@ -75,6 +84,7 @@ function rowToOrder(r: any): Order {
     status: r.status,
     note: r.note,
     staffMsgId: r.staff_msg_id ?? null,
+    gram: r.gram ? JSON.parse(r.gram) : null,
     createdAt: r.created_at,
     readyAt: r.ready_at,
     collectedAt: r.collected_at,
@@ -106,6 +116,8 @@ export class Orders extends EventEmitter {
     cart: { sku: string; qty: number }[];
     payMode: PayMode;
     note?: string;
+    /** Expected Gram payment, attached BEFORE 'created' is announced. */
+    gram?: (o: { id: number; totalFiat: number; currency: 'UZS' | 'NGN' }) => GramInfo;
   }): Order {
     const b = branch(input.branchId);
     const items: OrderItem[] = [];
@@ -129,7 +141,7 @@ export class Orders extends EventEmitter {
       .prepare(
         `INSERT INTO orders (branch_id, num, channel, customer_ref, customer_name, items, total_fiat, currency,
                              pay_mode, pay_status, status, note, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'unpaid', 'new', ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'new', ?, ?)`,
       )
       .run(
         input.branchId,
@@ -141,10 +153,13 @@ export class Orders extends EventEmitter {
         total,
         b.currency,
         input.payMode,
+        input.payMode === 'prepay_gram' ? 'pending' : 'unpaid',
         input.note ?? '',
         now,
       );
-    const order = this.get(Number(r.lastInsertRowid))!;
+    const id = Number(r.lastInsertRowid);
+    if (input.gram) this.setGram(id, input.gram({ id, totalFiat: total, currency: b.currency }));
+    const order = this.get(id)!;
     this.emit('change', order, 'created' satisfies OrderEvent);
     return order;
   }
@@ -155,6 +170,10 @@ export class Orders extends EventEmitter {
       ...(Object.values(fields) as any[]),
       id,
     );
+  }
+
+  setGram(id: number, gram: GramInfo) {
+    this.update(id, { gram: JSON.stringify(gram) });
   }
 
   setStaffMsg(id: number, msgId: number) {
@@ -216,10 +235,14 @@ export class Orders extends EventEmitter {
   }
 
   /** Payment watcher (R2) / Telegram "Pay now" confirmation. */
-  markPaid(id: number) {
+  markPaid(id: number, txHash?: string) {
     const o = this.get(id);
     if (!o || o.payStatus === 'paid') return;
-    this.update(id, { pay_status: 'paid' });
+    const fields: Record<string, unknown> = { pay_status: 'paid' };
+    if (txHash && o.gram) fields.gram = JSON.stringify({ ...o.gram, txHash });
+    // Paid with Gram at pickup: record how it was actually paid.
+    if (o.payMode === 'pickup_cash' && txHash) fields.pay_mode = 'pickup_gram';
+    this.update(id, fields);
     this.emit('change', this.get(id)!, 'paid' satisfies OrderEvent);
   }
 }

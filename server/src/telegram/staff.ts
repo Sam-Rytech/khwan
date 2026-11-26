@@ -7,6 +7,7 @@ import { type Bot, InlineKeyboard } from 'grammy';
 import { TICKET_MENU } from '../../../shared/protocol.js';
 import { branch, formatMoney } from '../config/branches.js';
 import { devices, settings } from '../db.js';
+import { formatGram } from '../ton/quote.js';
 import type { Order, Orders } from '../orders.js';
 
 const STATUS: Record<Order['status'], string> = {
@@ -30,8 +31,17 @@ function hhmm(ts: number, tz: string): string {
 export function staffText(o: Order): string {
   const b = branch(o.branchId);
   const total = formatMoney(o.totalFiat, o.currency);
+  const gram = o.gram ? formatGram(o.gram.amountNano) : '';
   const pay =
-    o.payStatus === 'paid' ? `💰 PAID (${o.payMode === 'pickup_cash' ? 'cash' : 'Gram'}) · ${total}` : `UNPAID · collect ${total}`;
+    o.payStatus === 'paid'
+      ? o.payMode === 'pickup_cash'
+        ? `💰 PAID (cash) · ${total}`
+        : `💎 PAID (Gram) · ${total}${o.gram?.txHash && o.gram.txHash !== 'debug' ? ` · tx ${o.gram.txHash.slice(0, 8)}…` : ''}`
+      : o.payStatus === 'pending'
+        ? `⏳ Waiting for Gram · ${total} ≈ ${gram}`
+        : o.payMode === 'pickup_gram'
+          ? `UNPAID · ${total} (Gram ≈ ${gram} or cash)`
+          : `UNPAID · collect ${total}`;
   return [
     `${o.code} · ${STATUS[o.status]} · ${b.name}`,
     o.items.map((i) => `${i.qty}× ${i.name}`).join(', ') || '(no items)',

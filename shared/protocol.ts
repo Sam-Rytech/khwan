@@ -62,5 +62,18 @@ export interface CheckoutResponse {
   orderId?: number;
   total?: number;
   currency?: Currency;
+  pay?: PayRequest; // present for prepay_gram
   error?: string;
+}
+
+/** Everything the Mini App needs for a TON Connect transfer (testnet). */
+export interface PayRequest {
+  orderId: number;
+  address: string; // shop wallet (testnet)
+  amountNano: string;
+  amountLabel: string; // "1.34 Gram"
+  comment: string; // "KHWAN-<orderId>": how the watcher matches the payment
+  payload: string; // base64 BOC of the text comment
+  validUntil: number; // unix seconds
+  network: '-3'; // testnet only
 }

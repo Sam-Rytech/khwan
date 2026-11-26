@@ -19,6 +19,8 @@ const { Orders } = await import('./orders.js');
 const { Hub } = await import('./hub.js');
 const { startBot } = await import('./telegram/bot.js');
 const { validateInitData } = await import('./telegram/initdata.js');
+const { gramEnabled, shopAddress, quoteNano, commentFor, payRequest, DEMO_RATE } = await import('./ton/quote.js');
+const { startWatcher } = await import('./ton/watcher.js');
 
 const PORT = Number(process.env.PORT ?? 8090);
 const TOKEN = process.env.TELEGRAM_TOKEN ?? '';
@@ -27,6 +29,34 @@ const DEV_FAKE = process.env.DEV_FAKE_INITDATA === '1';
 
 const orders = new Orders();
 const hub = new Hub(orders);
+if (shopAddress()) startWatcher(orders, shopAddress()!);
+else console.warn('[ton] SHOP_TESTNET_ADDR not set: Gram payments disabled');
+
+function newGram(o: { id: number; totalFiat: number; currency: 'UZS' | 'NGN' }) {
+  return { amountNano: quoteNano(o.totalFiat, o.currency).toString(), comment: commentFor(o.id), address: shopAddress()! };
+}
+
+/** Attach the expected Gram payment to an order (amount from the demo rate) and return the request. */
+function gramRequestFor(orderId: number) {
+  const o = orders.get(orderId)!;
+  const address = shopAddress()!;
+  let gram = o.gram;
+  if (!gram) {
+    gram = { ...newGram(o), address };
+    orders.setGram(o.id, gram);
+  }
+  return payRequest(o.id, BigInt(gram.amountNano), gram.address);
+}
+
+type TgUserLite = { id: number; first_name: string };
+function userFrom(initData: string | undefined): { ok: true; user: TgUserLite } | { ok: false; error: string } {
+  if (TOKEN && initData) {
+    const v = validateInitData(initData, TOKEN);
+    return v.ok ? { ok: true, user: v.user } : { ok: false, error: `Telegram check failed: ${v.reason}` };
+  }
+  if (DEV_FAKE) return { ok: true, user: { id: 0, first_name: 'Browser test' } };
+  return { ok: false, error: 'Open this menu from Telegram.' };
+}
 if (TOKEN) startBot(TOKEN, hub, orders, PUBLIC_URL);
 else console.warn('[telegram] TELEGRAM_TOKEN not set; pair via POST /debug/pair');
 
@@ -41,27 +71,30 @@ app.get('/api/menu/:branchId', async (req, reply) => {
   const { branchId } = req.params as { branchId: string };
   const b = BRANCHES[branchId];
   if (!b) return reply.code(404).send({ error: 'unknown branch' });
-  return { id: b.id, name: b.name, city: b.city, currency: b.currency, menu: b.menu.map(({ sku, name, price }) => ({ sku, name, price })) };
+  return {
+    id: b.id,
+    name: b.name,
+    city: b.city,
+    currency: b.currency,
+    menu: b.menu.map(({ sku, name, price }) => ({ sku, name, price })),
+    gram: { enabled: gramEnabled(), rate: DEMO_RATE[b.currency] },
+  };
 });
 
 // Checkout: initData is validated before any order exists.
 app.post('/api/order', async (req, reply): Promise<CheckoutResponse> => {
   const body = (req.body ?? {}) as Partial<CheckoutRequest>;
-  let user: { id: number; first_name: string } | null = null;
-  if (TOKEN && body.initData) {
-    const v = validateInitData(body.initData, TOKEN);
-    if (!v.ok) {
-      reply.code(401);
-      return { ok: false, error: `Telegram check failed: ${v.reason}` };
-    }
-    user = v.user;
-  } else if (DEV_FAKE) {
-    user = { id: 0, first_name: 'Browser test' };
-  } else {
+  const u = userFrom(body.initData);
+  if (!u.ok) {
     reply.code(401);
-    return { ok: false, error: 'Open this menu from Telegram.' };
+    return { ok: false, error: u.error };
   }
+  const user = u.user;
   const payMode = body.payMode ?? 'pickup_cash';
+  if (payMode !== 'pickup_cash' && !gramEnabled()) {
+    reply.code(400);
+    return { ok: false, error: 'Gram payments are not set up yet. Choose cash.' };
+  }
   if (!['pickup_cash', 'pickup_gram', 'prepay_gram'].includes(payMode)) {
     reply.code(400);
     return { ok: false, error: 'bad payMode' };
@@ -75,13 +108,37 @@ app.post('/api/order', async (req, reply): Promise<CheckoutResponse> => {
       customerName: user.first_name,
       cart: Array.isArray(body.cart) ? body.cart : [],
       payMode,
+      gram: payMode === 'pickup_cash' ? undefined : newGram,
     });
-    return { ok: true, code: o.code, orderId: o.id, total: o.totalFiat, currency: o.currency };
+    // Gram orders carry the expected payment; prepay returns the TON Connect request right away.
+    const pay = payMode === 'pickup_cash' ? undefined : gramRequestFor(o.id);
+    return { ok: true, code: o.code, orderId: o.id, total: o.totalFiat, currency: o.currency, pay: payMode === 'prepay_gram' ? pay : undefined };
   } catch (e) {
     reply.code(400);
     return { ok: false, error: (e as Error).message };
   }
 });
+
+// "Pay now" for an existing order (pay-at-pickup with Gram, or a prepay retry).
+app.post('/api/pay/:id', async (req, reply) => {
+  const id = Number((req.params as { id: string }).id);
+  const u = userFrom((req.body as { initData?: string } | undefined)?.initData);
+  if (!u.ok) return reply.code(401).send({ ok: false, error: u.error });
+  if (!gramEnabled()) return reply.code(400).send({ ok: false, error: 'Gram payments are not set up yet.' });
+  const o = orders.get(id);
+  // Only the customer who placed the order may fetch its payment request.
+  if (!o || (o.customerRef.chatId ?? 0) !== u.user.id) return reply.code(404).send({ ok: false, error: 'Order not found' });
+  if (o.payStatus === 'paid') return { ok: false, error: `${o.code} is already paid`, paid: true };
+  if (o.status === 'cancelled') return { ok: false, error: `${o.code} was cancelled` };
+  return { ok: true, code: o.code, total: o.totalFiat, currency: o.currency, pay: gramRequestFor(o.id) };
+});
+
+// TON Connect manifest (wallets fetch this; must be absolute URLs).
+app.get('/app/tonconnect-manifest.json', async () => ({
+  url: PUBLIC_URL,
+  name: 'Khwan · Oshxona',
+  iconUrl: `${PUBLIC_URL}/app/icon.png`,
+}));
 
 // ---- debug routes (DEBUG_TOKEN): pair without Telegram, inject test orders ----
 const DEBUG_TOKEN = process.env.DEBUG_TOKEN;
@@ -92,6 +149,13 @@ if (DEBUG_TOKEN) {
   app.post('/debug/pair', async (req) => {
     const { code, branchId } = (req.body ?? {}) as { code?: string; branchId?: string };
     return hub.claimPair(String(code ?? ''), 1, 'debug', branchId);
+  });
+  // Simulate the watcher seeing a payment (for testing glasses/staff without a wallet).
+  app.post('/debug/paid', async (req) => {
+    const { orderId } = (req.body ?? {}) as { orderId?: number };
+    orders.markPaid(Number(orderId), 'debug');
+    const o = orders.get(Number(orderId));
+    return { ok: !!o, payStatus: o?.payStatus };
   });
   app.post('/debug/order', async (req) => {
     const b = (req.body ?? {}) as { branchId?: string; name?: string; cart?: { sku: string; qty: number }[]; payMode?: any };

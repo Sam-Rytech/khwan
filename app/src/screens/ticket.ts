@@ -45,8 +45,10 @@ function money(n: number, cur: string) {
 }
 
 export function payText(t: TicketView): string {
-  if (t.payStatus === 'paid') return t.payMode === 'pickup_cash' ? 'PAID ✓  (cash)' : 'PAID ✓  (Gram)';
-  if (t.payStatus === 'pending') return `PAYING… · ${money(t.totalFiat, t.currency)}`;
+  // No ✓ glyph in the G2 font: plain words read fine at a glance.
+  if (t.payStatus === 'paid') return t.payMode === 'pickup_cash' ? 'PAID · cash' : 'PAID · Gram';
+  if (t.payStatus === 'pending') return `WAITING FOR GRAM · ${money(t.totalFiat, t.currency)}`;
+  if (t.payMode === 'pickup_gram') return `UNPAID · ${money(t.totalFiat, t.currency)} · Gram or cash`;
   return `UNPAID · COLLECT ${money(t.totalFiat, t.currency)}`;
 }
 
