@@ -10,28 +10,30 @@ import { TICKET_MENU, type TicketView } from '../../../shared/protocol';
 import type { Freshness } from '../g2/freshness';
 import type { MenuItem } from '../g2/menu';
 import type { Screen } from '../g2/screen';
-import { ago, lines } from '../g2/text';
+import { ago, clip, lines } from '../g2/text';
 
 const LINE_CHARS = 40;
 
-/** Greedy wrap of "2× Plov" chunks joined by " · ". */
-function wrapItems(items: { name: string; qty: number }[], maxLines: number): string[] {
-  const out: string[] = [];
-  let cur = '';
+/**
+ * Greedy wrap of "2× Plov" chunks joined by " · ". If the order needs more lines than
+ * allowed, the last line says how many DISHES are hidden (staff count dishes, not lines).
+ */
+export function wrapItems(items: { name: string; qty: number }[], maxLines: number): string[] {
+  const out: { text: string; count: number }[] = [];
+  let cur = { text: '', count: 0 };
   for (const it of items) {
     const chunk = `${it.qty}× ${it.name}`;
-    const next = cur ? `${cur} · ${chunk}` : chunk;
-    if (next.length > LINE_CHARS && cur) {
+    const next = cur.text ? `${cur.text} · ${chunk}` : chunk;
+    if (next.length > LINE_CHARS && cur.text) {
       out.push(cur);
-      cur = chunk;
-    } else cur = next;
+      cur = { text: chunk, count: 1 };
+    } else cur = { text: next, count: cur.count + 1 };
   }
-  if (cur) out.push(cur);
-  if (out.length > maxLines) {
-    const rest = out.length - maxLines + 1;
-    return [...out.slice(0, maxLines - 1), `+ ${rest} more line${rest > 1 ? 's' : ''}`];
-  }
-  return out;
+  if (cur.text) out.push(cur);
+  if (out.length <= maxLines) return out.map((l) => l.text);
+  const shown = out.slice(0, maxLines - 1);
+  const hidden = items.length - shown.reduce((a, l) => a + l.count, 0);
+  return [...shown.map((l) => l.text), `+ ${hidden} more item${hidden > 1 ? 's' : ''} (see staff chat)`];
 }
 
 const CHANNEL: Record<TicketView['channel'], string> = {
@@ -79,10 +81,11 @@ export function ticketScreen(opts: {
 }): Screen {
   const { t, idx, total, fresh } = opts;
   const waiting = total > 1 ? `${idx + 1}/${total}` : '1 open';
-  const status = t.status === 'ready' ? '  READY' : t.status === 'problem' ? '  !' : '';
+  const status = t.status === 'ready' ? '  READY' : t.status === 'problem' ? '  PROBLEM' : '';
   const body = lines(
-    ...wrapItems(t.items, 3),
-    t.note ? `Note: ${t.note}` : false,
+    // The body fits 5 lines: with a note, items get 2 lines and the note exactly one.
+    ...wrapItems(t.items, t.note ? 2 : 3),
+    t.note ? clip(`Note: ${t.note}`, 52) : false,
     `${CHANNEL[t.channel]} · ${t.customerName} · ${ago(Date.now() - t.createdAt)} ago`,
   );
   return {

@@ -213,7 +213,10 @@ export class Orders extends EventEmitter {
         ev = 'out_of_stock';
         break;
       case TICKET_MENU.delay10:
-        this.update(id, { note: `+10 min (told ${new Date().toISOString().slice(11, 16)} UTC)` });
+        // Local time of the branch: staff at a Tashkent pass don't think in UTC.
+        this.update(id, {
+          note: `+10 min (told ${new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: branch(o.branchId).tz }).format(Date.now())})`,
+        });
         ev = 'delayed';
         break;
       case TICKET_MENU.paidCash:

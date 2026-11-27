@@ -43,7 +43,7 @@ check('Collected after paid', orders.menu(a.id, TICKET_MENU.collected).ok && ord
 check('collected leaves the queue', !orders.queue('tashkent').some((o) => o.id === a.id));
 const b = orders.queue('tashkent')[0];
 check('Out of stock → problem, stays in queue', orders.menu(b.id, TICKET_MENU.outOfStock).ok && orders.queue('tashkent')[0].status === 'problem');
-check('+10 min adds note', orders.menu(b.id, TICKET_MENU.delay10).ok && orders.get(b.id)!.note.startsWith('+10 min'));
+check('+10 min note in branch local time (no UTC)', orders.menu(b.id, TICKET_MENU.delay10).ok && /^\+10 min \(told \d\d:\d\d\)$/.test(orders.get(b.id)!.note), orders.get(b.id)!.note);
 check('Cancel removes from queue', orders.menu(b.id, TICKET_MENU.cancel).ok && orders.queue('tashkent').length === 0);
 check('events emitted for notifier', events.includes('#1:ready') && events.includes('#1:paid') && events.includes('#2:out_of_stock'), events.join(' '));
 
