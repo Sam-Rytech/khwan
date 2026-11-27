@@ -1,6 +1,7 @@
 // Khwan glasses ⇄ server protocol (JSON over WebSocket). Types only.
 
-export type Channel = 'tg_miniapp' | 'tg_business' | 'whatsapp';
+// tg_miniapp: Mini App · tg_chat: typed to the bot · tg_business: DM to the shop's own account (Premium) · whatsapp: Lagos
+export type Channel = 'tg_miniapp' | 'tg_chat' | 'tg_business' | 'whatsapp';
 export type PayMode = 'prepay_gram' | 'pickup_cash' | 'pickup_gram';
 export type PayStatus = 'unpaid' | 'pending' | 'paid';
 export type OrderStatus = 'new' | 'ready' | 'collected' | 'problem' | 'cancelled';

@@ -17,7 +17,7 @@ const STATUS: Record<Order['status'], string> = {
   collected: '📦 COLLECTED',
   cancelled: '❌ CANCELLED',
 };
-const CHANNEL: Record<Order['channel'], string> = { tg_miniapp: 'Telegram', tg_business: 'Telegram DM', whatsapp: 'WhatsApp' };
+const CHANNEL: Record<Order['channel'], string> = { tg_miniapp: 'Telegram', tg_chat: 'Telegram chat', tg_business: 'Telegram DM', whatsapp: 'WhatsApp' };
 
 export function staffChatFor(branchId: string): number | null {
   const v = settings.get(`staff_chat:${branchId}`) ?? (branchId === 'tashkent' ? process.env.STAFF_CHAT_ID : undefined);

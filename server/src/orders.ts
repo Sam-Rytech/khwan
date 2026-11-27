@@ -132,10 +132,14 @@ export class Orders extends EventEmitter {
     if (!items.length && !input.note) throw new Error('empty cart');
     const total = items.reduce((a, i) => a + i.qty * i.price, 0);
     const now = Date.now();
-    // Per-branch daily-ish counter: restarts at 1 each UTC day, like a paper ticket roll.
+    // Per-branch counter that restarts each UTC day, like a paper ticket roll, but never
+    // reuses a number that is still open at the pass (two "#1" tickets = wrong food handed over).
     const dayStart = now - (now % 86_400_000);
     const { n } = db
-      .prepare('SELECT COALESCE(MAX(num), 0) AS n FROM orders WHERE branch_id = ? AND created_at >= ?')
+      .prepare(
+        `SELECT COALESCE(MAX(num), 0) AS n FROM orders
+         WHERE branch_id = ? AND (created_at >= ? OR status IN ('new','ready','problem'))`,
+      )
       .get(input.branchId, dayStart) as { n: number };
     const r = db
       .prepare(

@@ -8,6 +8,8 @@ import { devices } from '../db.js';
 import type { Hub } from '../hub.js';
 import type { Order, OrderEvent, Orders } from '../orders.js';
 import { attachStaffMirror } from './staff.js';
+import { attachBusiness, dmReceiptText, planDm, sendViaBusiness } from './business.js';
+import { DEFAULT_BRANCH } from '../config/branches.js';
 
 /** Offer "Pay now" when a Gram order is still unpaid: on receipt (prepay) and when ready (pickup). */
 export function payNowWanted(o: Order, ev: OrderEvent): boolean {
@@ -82,7 +84,15 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
 
   // Customer notices for Mini App orders. (Business DMs and WhatsApp reply on their own channel: R3/R4.)
   orders.on('change', (o: Order, ev: OrderEvent) => {
-    if (o.channel !== 'tg_miniapp' || !o.customerRef.chatId) return;
+    // DM orders: the receipt is the DM reply itself; later notices go through the business connection.
+    if (o.channel === 'tg_business') {
+      const text = ev === 'created' ? null : customerText(o, ev);
+      if (text) sendViaBusiness(bot, o, text);
+      return;
+    }
+    if ((o.channel !== 'tg_miniapp' && o.channel !== 'tg_chat') || !o.customerRef.chatId) return;
+    // Typed orders already got their receipt as the reply to their message.
+    if (o.channel === 'tg_chat' && ev === 'created') return;
     const text = customerText(o, ev);
     if (!text) return;
     // "Pay now" opens the Mini App payment page for this order (TON Connect, testnet).
@@ -96,6 +106,28 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
   });
 
   attachStaffMirror(bot, orders);
+  attachBusiness(bot, orders);
+
+  // Free path (no Telegram Premium needed): customers just type their order to the bot.
+  // Same rule-based reader as Business DMs. Registered after commands, so /start etc. win.
+  bot.on('message:text', async (ctx) => {
+    if (ctx.chat.type !== 'private' || ctx.message.text.startsWith('/')) return;
+    const plan = planDm(ctx.message.text, DEFAULT_BRANCH);
+    if (plan.kind === 'ignore') {
+      const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu 🍚', appUrl) : undefined;
+      return ctx.reply('To order, tap the menu, or just type it, e.g. "2 plov and a green tea".', { reply_markup: kb });
+    }
+    const o = orders.create({
+      branchId: DEFAULT_BRANCH,
+      channel: 'tg_chat',
+      customerRef: { chatId: ctx.chat.id },
+      customerName: [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ') || 'Telegram customer',
+      cart: plan.cart,
+      payMode: 'pickup_cash',
+      note: plan.kind === 'check' ? plan.note : undefined,
+    });
+    await ctx.reply(dmReceiptText(o, plan).replace(' here when', ' in this chat when'), { reply_parameters: { message_id: ctx.message.message_id } });
+  });
 
   bot.catch((e) => console.error('[telegram]', e.message));
   void bot.api.setMyCommands([
@@ -106,6 +138,9 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
   if (publicUrl.startsWith('https://')) {
     void bot.api.setChatMenuButton({ menu_button: { type: 'web_app', text: 'Menu', web_app: { url: appUrl } } }).catch(() => {});
   }
-  void bot.start({ drop_pending_updates: true, onStart: (me) => console.log(`[telegram] @${me.username} polling`) });
+  void bot.start({
+    drop_pending_updates: true,
+    // Business updates must be requested explicitly alongside the usual ones.
+    allowed_updates: ['message', 'callback_query', 'business_connection', 'business_message', 'edited_business_message'], onStart: (me) => console.log(`[telegram] @${me.username} polling`) });
   return bot;
 }

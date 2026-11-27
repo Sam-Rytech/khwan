@@ -36,6 +36,7 @@ function wrapItems(items: { name: string; qty: number }[], maxLines: number): st
 
 const CHANNEL: Record<TicketView['channel'], string> = {
   tg_miniapp: 'TELEGRAM',
+  tg_chat: 'TG CHAT',
   tg_business: 'TG DM',
   whatsapp: 'WHATSAPP',
 };

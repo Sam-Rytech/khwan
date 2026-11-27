@@ -24,6 +24,15 @@ check('codes count up per branch', orders.create({ branchId: 'tashkent', channel
 check('lagos has its own counter + NGN', (() => { const l = orders.create({ branchId: 'lagos', channel: 'whatsapp', customerRef: { phone: '+234' }, customerName: 'Ada', cart: [{ sku: 'jollof', qty: 1 }], payMode: 'pickup_cash' }); return l.code === '#1' && l.currency === 'NGN'; })());
 let threw = false; try { orders.create({ branchId: 'tashkent', channel: 'tg_miniapp', customerRef: {}, customerName: 'x', cart: [{ sku: 'pizza', qty: 1 }], payMode: 'pickup_cash' }); } catch { threw = true; }
 check('rejects unknown sku', threw);
+{
+  // Yesterday's still-open #1..#3 must not be reused today.
+  const { db } = await import('../server/src/db.js');
+  const yday = Date.now() - 86_400_000 - 60_000;
+  db.prepare(`INSERT INTO orders (branch_id, num, channel, customer_ref, customer_name, items, total_fiat, currency, pay_mode, pay_status, status, created_at)
+              VALUES ('lagos', 3, 'whatsapp', '{}', 'Old', '[]', 0, 'NGN', 'pickup_cash', 'unpaid', 'ready', ?)`).run(yday);
+  const n = orders.create({ branchId: 'lagos', channel: 'whatsapp', customerRef: {}, customerName: 'New', cart: [{ sku: 'suya', qty: 1 }], payMode: 'pickup_cash' });
+  check('never reuses a number still open from yesterday', n.code === '#4', n.code);
+}
 check('queue is oldest first', orders.queue('tashkent').map((o) => o.code).join(',') === '#1,#2');
 
 check('advance new→ready', orders.advance(a.id, 'new').ok && orders.get(a.id)!.status === 'ready');
