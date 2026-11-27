@@ -100,10 +100,10 @@ check('tiny orders cost at least 0.01', Q.quoteNano(1, 'UZS') === 10_000_000n);
   check('prepay order starts pending', pre.payStatus === 'pending');
   check('quote attached before "created"', seenOnCreate?.gram?.comment === `KHWAN-${pre.id}` && seenOnCreate.gram.amountNano === '2000000000');
   check('created prepay → Pay now offered', payNowWanted(seenOnCreate, 'created'));
-  check('staff sees waiting for Gram', staffText(pre).includes('⏳ Waiting for Gram') && staffText(pre).includes('2.00 Gram'));
+  check('staff sees waiting for Gram', staffText(pre).includes('Waiting for Gram') && staffText(pre).includes('2.00 Gram'));
   orders.markPaid(pre.id, 'TXHASH123456');
   const paid = orders.get(pre.id)!;
-  check('watcher hit → PAID with tx', paid.payStatus === 'paid' && paid.gram?.txHash === 'TXHASH123456' && staffText(paid).includes('💎 PAID (Gram)'));
+  check('watcher hit → PAID with tx', paid.payStatus === 'paid' && paid.gram?.txHash === 'TXHASH123456' && staffText(paid).includes('PAID (Gram)'));
   check('paid → no Pay now', !payNowWanted(paid, 'ready'));
 
   const pick = orders.create({ branchId: 'tashkent', channel: 'tg_miniapp', customerRef: { chatId: 1 }, customerName: 'B', cart: [{ sku: 'samsa', qty: 1 }], payMode: 'pickup_gram', gram });

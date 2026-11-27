@@ -28,7 +28,7 @@ check('long CHECK note is trimmed', long.kind === 'check' && long.note.length <=
 const orders = new Orders();
 const o = orders.create({ branchId: 'tashkent', channel: 'tg_business', customerRef: { bcId: 'bc1', chatId: 42 }, customerName: 'Dilnoza', cart: order.kind === 'order' ? order.cart : [], payMode: 'pickup_cash' });
 const r = dmReceiptText(o, order);
-check('receipt: code, items, total, pickup', r.startsWith(`Got it ✓ Order ${o.code}: 2× Plov, 1× Green tea · 98,000 UZS, pay at pickup.`), r);
+check('receipt: code, items, total, pickup', r.startsWith(`Got it. Order ${o.code}: 2× Plov, 1× Green tea · 98,000 UZS, pay at pickup.`), r);
 check('DM order on the glasses as TG DM', toTicket(o).channel === 'tg_business' && toTicket(o).customerName === 'Dilnoza');
 check('staff group shows Telegram DM', staffText(o).includes('Telegram DM · Dilnoza'));
 

@@ -4,7 +4,9 @@
 
 **A Telegram-first order rail for small kitchens.** Customers order inside Telegram and can pay with Gram; the person at the pass sees one ticket at a time on **Even Realities G2** and moves it with a tap; customers are told automatically.
 
-Tracks: **Messaging & News** (Telegram bot, Mini App, chat orders) + **Crypto & DeFi** (Gram via TON Connect, **testnet**).
+Built during the hackathon on DoraHacks (23–29 Nov 2026); first commit 26 Nov 2026, no pre-hackathon code. Tracks: **Messaging & News** (Telegram bot, Mini App, chat orders) + **Crypto & DeFi** (Gram via TON Connect, **testnet**).
+
+Independent project, not affiliated with Telegram, TON or Even Realities. Gram payments run on testnet; testnet coins have no value.
 
 `Demo video: <link>` · Bot: [@KhwanKitchenBot](https://t.me/KhwanKitchenBot) · Mini App: https://khwan.fly.dev/app/
 
@@ -69,7 +71,7 @@ Even G2 at the pass (Even app WebView, Even Hub SDK 0.0.16)
 
 ## Built and tested
 
-- 82 automated checks (`npm run check`): `initData` signatures, the order state machine, the staff mirror, Gram quotes / payloads / matching, the text reader (English, some Uzbek and Nigerian English), DM handling.
+- 90 automated checks (`npm run check`): `initData` signatures, the order state machine, the staff mirror, Gram quotes / payloads / matching, the text reader (English, some Uzbek and Nigerian English), DM handling, rate limits and the 7-day purge.
 - Live: Mini App order from Telegram → glasses in ~1 s → READY → customer messages; staff group Ready / Paid cash / Collected; a **real testnet payment** from MyTonWallet → `PAID · Gram` on the glasses **~1 s** after it landed on chain; typed orders, CHECK DM tickets and ignored questions.
 - **Tested in the official Even Hub simulator (0.9.5); not yet on G2 hardware.** Installable package: `npm run pack:ehpk` (bakes in the server address).
 - A dev-only screen gallery (`app/gallery.html`) renders every ticket state in the simulator; it was used for the layout pass.
@@ -82,7 +84,7 @@ Requires **Node 22** and a Telegram bot token.
 npm install
 cp .env.example .env        # TELEGRAM_TOKEN; SHOP_TESTNET_ADDR turns Gram on
 npm run build && npm start  # Mini App: /app/ · glasses: /g2/ · ws: /ws
-npm run check               # 82 checks
+npm run check               # 90 checks
 ```
 - Telegram only opens Mini Apps over **https**: deploy (`fly deploy`, see `fly.toml`) or use a tunnel, and set `PUBLIC_URL`.
 - Glasses: `node node_modules/@evenrealities/evenhub-simulator/bin/index.js http://localhost:8090/g2/`, then send `/pair <code>` to the bot; `/staffhere` in your staff group.
@@ -98,9 +100,15 @@ npm run check               # 82 checks
 
 ## Privacy & terms
 
-- Order text is stored only to fulfil the order.
+- Order text is stored only to fulfil the order; finished orders are deleted after 7 days.
 - **No AI reads customer messages**: the order reader is rule-based, which keeps clear of Telegram's terms on AI use of platform data.
 - Payments are non-custodial and **testnet only**; testnet coins have no value.
+
+## More
+
+- [`docs/SECURITY.md`](docs/SECURITY.md): what is protected, the threats and the decisions, with a checklist.
+- [`docs/DEPLOY.md`](docs/DEPLOY.md): Fly.io, secrets, staff group, glasses package, checks after deploy.
+- Licence: MIT, see [`LICENSE`](LICENSE).
 
 ## Feature requests
 

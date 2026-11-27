@@ -8,6 +8,7 @@ import { devices } from '../db.js';
 import type { Hub } from '../hub.js';
 import type { Order, OrderEvent, Orders } from '../orders.js';
 import { attachStaffMirror } from './staff.js';
+import { LIMITS } from '../limits.js';
 import { attachBusiness, dmReceiptText, planDm, sendViaBusiness } from './business.js';
 import { DEFAULT_BRANCH } from '../config/branches.js';
 
@@ -25,7 +26,7 @@ export function itemsLine(o: Order): string {
 function payLine(o: Order): string {
   const total = formatMoney(o.totalFiat, o.currency);
   const gram = o.gram ? ` ≈ ${formatGram(o.gram.amountNano)} (testnet, demo rate)` : '';
-  if (o.payStatus === 'paid') return `Paid ✓ (${total})`;
+  if (o.payStatus === 'paid') return `Paid (${total})`;
   if (o.payMode === 'pickup_cash') return `Pay at pickup: ${total} cash`;
   if (o.payMode === 'pickup_gram') return `Pay at pickup: ${total}${gram}. Tap "Pay now" any time, or pay cash.`;
   return `Total ${total}${gram}. Waiting for your Gram payment.`;
@@ -36,9 +37,9 @@ export function customerText(o: Order, ev: OrderEvent): string | null {
   const b = branch(o.branchId);
   switch (ev) {
     case 'created':
-      return [`Order ${o.code} received at ${b.name} ✓`, itemsLine(o), payLine(o), '', 'We will message you when it is ready.'].join('\n');
+      return [`Order ${o.code} received at ${b.name}.`, itemsLine(o), payLine(o), '', 'We will message you when it is ready.'].join('\n');
     case 'ready':
-      return [`Order ${o.code} is ready! 🍽`, `Come to the counter at ${b.name}.`, o.payStatus === 'paid' ? '' : payLine(o)]
+      return [`Order ${o.code} is ready.`, `Come to the counter at ${b.name}.`, o.payStatus === 'paid' ? '' : payLine(o)]
         .filter(Boolean)
         .join('\n');
     case 'out_of_stock':
@@ -46,7 +47,7 @@ export function customerText(o: Order, ev: OrderEvent): string | null {
     case 'delayed':
       return `Order ${o.code} needs about 10 more minutes. Sorry for the wait!`;
     case 'paid':
-      return `Payment for ${o.code} received ✓`;
+      return `Payment for ${o.code} received.`;
     case 'cancelled':
       return `Order ${o.code} was cancelled. Reply here if this is a mistake.`;
     case 'collected':
@@ -59,7 +60,7 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
   const appUrl = `${publicUrl.replace(/\/$/, '')}/app/`;
 
   bot.command('start', (ctx) => {
-    const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu 🍚', appUrl) : undefined;
+    const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu', appUrl) : undefined;
     return ctx.reply(
       [
         `Assalomu alaykum! This is *${branch('tashkent').name}*, plov house in Tashkent.`,
@@ -73,8 +74,13 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
     const [rawCode, branchId] = (ctx.match ?? '').trim().split(/\s+/);
     const code = (rawCode ?? '').replace(/\D/g, '');
     if (code.length !== 6) return ctx.reply('Send the 6-digit code from the glasses, e.g. `/pair 123456`.', { parse_mode: 'Markdown' });
+    // Codes are 6 digits: cap wrong guesses per chat so they cannot be brute-forced.
+    const key = `pair:${ctx.chat.id}`;
+    const wait = LIMITS.pairFailsPerChat.retryAfter(key);
+    if (wait) return ctx.reply(`Too many wrong codes. Try again in ${Math.ceil(wait / 60)} min.`);
     const r = hub.claimPair(code, ctx.chat.id, ctx.from?.first_name ?? 'glasses', branchId || undefined);
-    return ctx.reply(r.ok ? 'Glasses paired ✓ New orders will appear on them.' : r.reason);
+    if (!r.ok) LIMITS.pairFailsPerChat.take(key);
+    return ctx.reply(r.ok ? 'Glasses paired. New orders will appear on them.' : r.reason);
   });
 
   bot.command('unpair', (ctx) => {
@@ -98,7 +104,7 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
     // "Pay now" opens the Mini App payment page for this order (TON Connect, testnet).
     const kb =
       payNowWanted(o, ev) && publicUrl.startsWith('https://')
-        ? new InlineKeyboard().webApp('Pay now with Gram 💎', `${appUrl}?pay=${o.id}`)
+        ? new InlineKeyboard().webApp('Pay now with Gram', `${appUrl}?pay=${o.id}`)
         : undefined;
     bot.api
       .sendMessage(o.customerRef.chatId, text, { reply_markup: kb })
@@ -113,8 +119,11 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
   bot.on('message:text', async (ctx) => {
     if (ctx.chat.type !== 'private' || ctx.message.text.startsWith('/')) return;
     const plan = planDm(ctx.message.text, DEFAULT_BRANCH);
+    if (plan.kind !== 'ignore' && !LIMITS.ordersPerUser.take(`tg:${ctx.from.id}`)) {
+      return ctx.reply('Too many orders in a short time. Please wait a few minutes.');
+    }
     if (plan.kind === 'ignore') {
-      const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu 🍚', appUrl) : undefined;
+      const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu', appUrl) : undefined;
       return ctx.reply('To order, tap the menu, or just type it, e.g. "2 plov and a green tea".', { reply_markup: kb });
     }
     const o = orders.create({

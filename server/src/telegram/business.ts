@@ -11,6 +11,7 @@ import { branch, DEFAULT_BRANCH, formatMoney } from '../config/branches.js';
 import { settings } from '../db.js';
 import type { Order, Orders } from '../orders.js';
 import { matchMenu } from '../parse/menuMatch.js';
+import { LIMITS } from '../limits.js';
 
 export interface BizConn {
   userId: number; // the business account owner
@@ -50,7 +51,7 @@ export function dmReceiptText(o: Order, plan: DmPlan): string {
   if (plan.kind === 'check') {
     return `Thanks! Order ${o.code} is noted (${items || 'details to confirm'}). A staff member will confirm it here shortly.`;
   }
-  return `Got it ✓ Order ${o.code}: ${items} · ${total}, pay at pickup.\nWe'll message you here when it's ready.`;
+  return `Got it. Order ${o.code}: ${items} · ${total}, pay at pickup.\nWe'll message you here when it's ready.`;
 }
 
 export function attachBusiness(bot: Bot, orders: Orders) {
@@ -67,7 +68,7 @@ export function attachBusiness(bot: Bot, orders: Orders) {
     // Tell the owner what happens next (private chat with the bot).
     const msg = c.is_enabled
       ? c.rights?.can_reply
-        ? 'Connected ✓ Customer DMs that name menu items now become orders on the pass. Unclear ones become "CHECK DM" tickets; questions are left to you.'
+        ? 'Connected. Customer DMs that name menu items now become orders on the pass. Unclear ones become "CHECK DM" tickets; questions are left to you.'
         : 'Connected, but without permission to reply. Turn on "reply to messages" for the bot in Telegram Business → Chatbots so customers get confirmations.'
       : 'Disconnected. DMs are no longer turned into orders.';
     await ctx.api.sendMessage(c.user_chat_id, msg).catch(() => {});
@@ -88,6 +89,7 @@ export function attachBusiness(bot: Bot, orders: Orders) {
     if (!conn.enabled || m.from.id === conn.userId) return; // the owner's own messages
     const plan = planDm(m.text ?? m.caption ?? '', conn.branchId);
     if (plan.kind === 'ignore') return;
+    if (!LIMITS.ordersPerUser.take(`tg:${m.from.id}`)) return; // spam: leave it to the human
 
     const o = orders.create({
       branchId: conn.branchId,

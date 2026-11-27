@@ -11,11 +11,11 @@ import { formatGram } from '../ton/quote.js';
 import type { Order, Orders } from '../orders.js';
 
 const STATUS: Record<Order['status'], string> = {
-  new: '🆕 NEW',
-  ready: '✅ READY',
-  problem: '⚠️ PROBLEM',
-  collected: '📦 COLLECTED',
-  cancelled: '❌ CANCELLED',
+  new: 'NEW',
+  ready: 'READY',
+  problem: 'PROBLEM',
+  collected: 'COLLECTED',
+  cancelled: 'CANCELLED',
 };
 const CHANNEL: Record<Order['channel'], string> = { tg_miniapp: 'Telegram', tg_chat: 'Telegram chat', tg_business: 'Telegram DM', whatsapp: 'WhatsApp' };
 
@@ -35,10 +35,10 @@ export function staffText(o: Order): string {
   const pay =
     o.payStatus === 'paid'
       ? o.payMode === 'pickup_cash'
-        ? `💰 PAID (cash) · ${total}`
-        : `💎 PAID (Gram) · ${total}${o.gram?.txHash && o.gram.txHash !== 'debug' ? ` · tx ${o.gram.txHash.slice(0, 8)}…` : ''}`
+        ? `PAID (cash) · ${total}`
+        : `PAID (Gram) · ${total}${o.gram?.txHash && o.gram.txHash !== 'debug' ? ` · tx ${o.gram.txHash.slice(0, 8)}…` : ''}`
       : o.payStatus === 'pending'
-        ? `⏳ Waiting for Gram · ${total} ≈ ${gram}`
+        ? `Waiting for Gram · ${total} ≈ ${gram}`
         : o.payMode === 'pickup_gram'
           ? `UNPAID · ${total} (Gram ≈ ${gram} or cash)`
           : `UNPAID · collect ${total}`;
@@ -60,12 +60,12 @@ export function staffButtons(o: Order): Array<Array<{ text: string; action: Staf
   if (o.status === 'collected' || o.status === 'cancelled') return [];
   const rows: Array<Array<{ text: string; action: StaffAction }>> = [];
   if (o.status === 'new' || o.status === 'problem') {
-    rows.push([{ text: '✅ Ready', action: 'ready' }, { text: '+10 min', action: 'delay' }]);
+    rows.push([{ text: 'Ready', action: 'ready' }, { text: '+10 min', action: 'delay' }]);
     rows.push([{ text: 'Out of stock', action: 'oos' }, { text: 'Cancel', action: 'cancel' }]);
   } else {
-    rows.push([{ text: '📦 Collected', action: 'collected' }, { text: 'Cancel', action: 'cancel' }]);
+    rows.push([{ text: 'Collected', action: 'collected' }, { text: 'Cancel', action: 'cancel' }]);
   }
-  if (o.payStatus !== 'paid') rows.unshift([{ text: '💵 Paid cash', action: 'paid' }]);
+  if (o.payStatus !== 'paid') rows.unshift([{ text: 'Paid cash', action: 'paid' }]);
   return rows;
 }
 

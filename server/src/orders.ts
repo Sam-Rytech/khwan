@@ -176,6 +176,14 @@ export class Orders extends EventEmitter {
     );
   }
 
+  /** Privacy: finished orders (collected / cancelled) are deleted after `days`. Returns how many. */
+  purgeFinished(days: number, now = Date.now()): number {
+    const r = db
+      .prepare(`DELETE FROM orders WHERE status IN ('collected','cancelled') AND created_at < ?`)
+      .run(now - days * 86_400_000);
+    return Number(r.changes);
+  }
+
   setGram(id: number, gram: GramInfo) {
     this.update(id, { gram: JSON.stringify(gram) });
   }

@@ -3,7 +3,7 @@
 // #14  OSHXONA                 3 waiting   ● LIVE 0s
 // 2× Plov · 1× Samsa · 2× Green tea
 // TELEGRAM · Aziz · 6 min ago
-// UNPAID · COLLECT 85,000 UZS          (or PAID ✓ (Gram))
+// UNPAID · COLLECT 85,000 UZS          (or PAID · Gram)
 // Tap = READY            Hold = options
 
 import { TICKET_MENU, type TicketView } from '../../../shared/protocol';
@@ -48,7 +48,7 @@ function money(n: number, cur: string) {
 }
 
 export function payText(t: TicketView): string {
-  // No ✓ glyph in the G2 font: plain words read fine at a glance.
+  // Plain words: the G2 font has no tick glyph, and words read fine at a glance.
   if (t.payStatus === 'paid') return t.payMode === 'pickup_cash' ? 'PAID · cash' : 'PAID · Gram';
   if (t.payStatus === 'pending') return `WAITING FOR GRAM · ${money(t.totalFiat, t.currency)}`;
   if (t.payMode === 'pickup_gram') return `UNPAID · ${money(t.totalFiat, t.currency)} · Gram or cash`;

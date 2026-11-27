@@ -21,6 +21,7 @@ const { startBot } = await import('./telegram/bot.js');
 const { validateInitData } = await import('./telegram/initdata.js');
 const { gramEnabled, shopAddress, quoteNano, commentFor, payRequest, DEMO_RATE } = await import('./ton/quote.js');
 const { startWatcher } = await import('./ton/watcher.js');
+const { LIMITS, BODY_LIMIT_BYTES, ORDER_RETENTION_DAYS } = await import('./limits.js');
 
 const PORT = Number(process.env.PORT ?? 8090);
 const TOKEN = process.env.TELEGRAM_TOKEN ?? '';
@@ -60,7 +61,24 @@ function userFrom(initData: string | undefined): { ok: true; user: TgUserLite } 
 if (TOKEN) startBot(TOKEN, hub, orders, PUBLIC_URL);
 else console.warn('[telegram] TELEGRAM_TOKEN not set; pair via POST /debug/pair');
 
-const app = Fastify({ logger: { level: 'warn' } });
+// Privacy: delete finished orders after the retention period (on start, then hourly).
+const purge = () => {
+  const n = orders.purgeFinished(ORDER_RETENTION_DAYS);
+  if (n) console.log(`[privacy] purged ${n} finished orders older than ${ORDER_RETENTION_DAYS} days`);
+};
+purge();
+setInterval(purge, 60 * 60_000);
+
+const app = Fastify({ logger: { level: 'warn' }, bodyLimit: BODY_LIMIT_BYTES });
+
+// Per-IP cap on the public API. Behind Fly, fly-client-ip is set by Fly's proxy and cannot be faked.
+app.addHook('onRequest', async (req, reply) => {
+  if (!req.url.startsWith('/api/')) return;
+  const ip = String(req.headers['fly-client-ip'] ?? req.ip);
+  if (!LIMITS.apiPerIp.take(`ip:${ip}`)) {
+    return reply.code(429).header('retry-after', String(LIMITS.apiPerIp.retryAfter(`ip:${ip}`))).send({ ok: false, error: 'Too many requests. Try again in a minute.' });
+  }
+});
 await app.register(fastifyWebsocket);
 
 app.get('/ws', { websocket: true }, (socket) => hub.attach(socket));
@@ -90,6 +108,10 @@ app.post('/api/order', async (req, reply): Promise<CheckoutResponse> => {
     return { ok: false, error: u.error };
   }
   const user = u.user;
+  if (user.id && !LIMITS.ordersPerUser.take(`tg:${user.id}`)) {
+    reply.code(429);
+    return { ok: false, error: 'Too many orders in a short time. Please wait a few minutes.' };
+  }
   const payMode = body.payMode ?? 'pickup_cash';
   if (payMode !== 'pickup_cash' && !gramEnabled()) {
     reply.code(400);
