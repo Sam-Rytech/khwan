@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Khwan: Telegram orders to the pass</title>
+<meta name="description" content="Khwan is a Telegram-first order rail for small kitchens. Customers order and pay inside Telegram; the cook sees one ticket at a time on Even Realities G2 glasses and moves it with a tap.">
+<meta property="og:title" content="Khwan: Telegram orders to the pass">
+<meta property="og:description" content="Customers order in Telegram, pay cash or Gram; the pass sees one ticket at a time on Even G2.">
+<meta property="og:image" content="img/ticket-new.png">
+<meta name="color-scheme" content="light dark">
+<style>
+@font-face {
+  font-family: "Bricolage Grotesque";
+  src: url("fonts/bricolage-grotesque-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-display: swap;
+}
+:root {
+  --porcelain: #F6F8F8;
+  --glaze: #E6F1F2;
+  --ink: #15233A;
+  --ink-soft: #46546A;
+  --cobalt: #1E4FA0;
+  --turquoise: #2E9DA6;
+  --saffron: #E8A317;
+  --rule: #D3DEE1;
+  --display: "Bricolage Grotesque", system-ui, sans-serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --measure: 62ch;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --porcelain: #0F1828;
+    --glaze: #16243A;
+    --ink: #EAF1F3;
+    --ink-soft: #AEBBCB;
+    --cobalt: #8FB2F0;
+    --turquoise: #5CC3CB;
+    --rule: #243550;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--porcelain); color: var(--ink); font: 1.0625rem/1.6 var(--sans); }
+img { display: block; max-width: 100%; height: auto; }
+a { color: var(--cobalt); text-underline-offset: 0.18em; }
+a:focus-visible { outline: 3px solid var(--turquoise); outline-offset: 3px; border-radius: 3px; }
+
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: clamp(16px, 4vw, 40px); padding-right: clamp(16px, 4vw, 40px); }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding-top: 26px; }
+.mark { font: 750 1.7rem/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+.top nav { display: flex; gap: 22px; flex-wrap: wrap; font-size: 0.95rem; }
+.top nav a { color: var(--ink-soft); text-decoration: none; }
+.top nav a:hover { color: var(--cobalt); text-decoration: underline; }
+
+/* Hero: the headline, then the rail itself */
+.hero { padding-top: clamp(44px, 8vw, 96px); padding-bottom: clamp(28px, 4vw, 48px); }
+h1 {
+  font: 760 clamp(2.6rem, 6.6vw, 5.2rem)/0.98 var(--display);
+  letter-spacing: -0.025em;
+  margin: 0 0 24px;
+  max-width: 15ch;
+}
+.lead { font-size: 1.2rem; line-height: 1.55; color: var(--ink-soft); max-width: 46ch; margin: 0 0 30px; }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; }
+.btn { display: inline-block; padding: 13px 22px; border-radius: 999px; font-weight: 650; font-size: 0.98rem; text-decoration: none; border: 2px solid var(--cobalt); color: var(--cobalt); }
+.btn.primary { background: var(--cobalt); color: #fff; }
+.btn:hover { background: var(--turquoise); border-color: var(--turquoise); color: #fff; }
+
+/* The rail: message → ticket → message, on one glazed line */
+.rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.25fr) minmax(0, 0.8fr);
+  gap: clamp(18px, 3vw, 36px);
+  align-items: center;
+  margin-top: clamp(40px, 6vw, 64px);
+  padding: clamp(24px, 4vw, 44px) 0;
+}
+.rail::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 50%;
+  height: 10px;
+  transform: translateY(-50%);
+  background: repeating-linear-gradient(90deg, var(--turquoise) 0 22px, var(--cobalt) 22px 30px);
+  border-radius: 999px;
+  z-index: 0;
+}
+.stop { position: relative; z-index: 1; }
+.stop-label { font: 650 0.9rem/1.2 var(--display); color: var(--ink-soft); margin: 0 0 10px; }
+.chat {
+  background: var(--porcelain);
+  border: 2px solid var(--rule);
+  border-radius: 18px;
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.bubble { padding: 10px 13px; border-radius: 14px; font-size: 0.95rem; line-height: 1.4; max-width: 95%; }
+.bubble.me { justify-self: end; background: var(--cobalt); color: #fff; border-bottom-right-radius: 4px; }
+.bubble.bot { justify-self: start; background: var(--glaze); color: var(--ink); border-bottom-left-radius: 4px; }
+.bubble.ready { box-shadow: inset 4px 0 0 var(--saffron); }
+.screen { background: #000; border-radius: 12px; padding: 6px; border: 2px solid var(--ink); }
+.screen img { width: 100%; border-radius: 7px; }
+
+section { padding-top: clamp(56px, 8vw, 96px); padding-bottom: clamp(56px, 8vw, 96px); }
+section + section, .hero + section { border-top: 1px solid var(--rule); }
+h2 { font: 740 clamp(1.9rem, 3.8vw, 2.9rem)/1.05 var(--display); letter-spacing: -0.02em; margin: 0 0 18px; max-width: 22ch; }
+h3 { font: 680 1.15rem/1.25 var(--display); margin: 0 0 6px; }
+p { margin: 0 0 16px; max-width: var(--measure); }
+
+.split { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: clamp(28px, 5vw, 64px); align-items: start; }
+
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(20px, 3vw, 36px); margin-top: 28px; }
+.ways > div { border-top: 4px solid var(--turquoise); padding-top: 16px; }
+.ways > div.soon { border-top-color: var(--rule); }
+.ways p { font-size: 0.98rem; }
+.tag { font-size: 0.85rem; color: var(--ink-soft); }
+
+.states { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 28px; }
+.states figure { margin: 0; }
+figcaption { font-size: 0.92rem; color: var(--ink-soft); margin-top: 10px; max-width: 48ch; }
+
+.staff {
+  background: var(--glaze);
+  border-radius: 16px;
+  padding: 18px 20px;
+  max-width: 440px;
+  font-size: 0.96rem;
+}
+.staff p { margin: 0 0 3px; }
+.staff .buttons { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.staff .buttons span { border: 1.5px solid var(--rule); border-radius: 999px; padding: 5px 12px; font-size: 0.88rem; background: var(--porcelain); }
+
+ul.plain { padding-left: 1.1em; margin: 0 0 16px; max-width: var(--measure); }
+ul.plain li { margin-bottom: 8px; }
+
+footer { border-top: 1px solid var(--rule); padding-top: 32px; padding-bottom: 48px; font-size: 0.92rem; color: var(--ink-soft); }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; justify-content: space-between; }
+footer nav { display: flex; gap: 20px; flex-wrap: wrap; }
+
+@media (max-width: 900px) {
+  .rail { grid-template-columns: 1fr; max-width: 560px; }
+  .rail::before { left: 50%; right: auto; top: 0; bottom: 0; width: 10px; height: auto; transform: translateX(-50%); background: repeating-linear-gradient(180deg, var(--turquoise) 0 22px, var(--cobalt) 22px 30px); }
+  .stop-label { background: var(--porcelain); display: inline-block; padding-right: 8px; }
+  .split, .ways { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .states { grid-template-columns: 1fr; }
+  .top { flex-direction: column; align-items: flex-start; gap: 14px; }
+}
+</style>
+</head>
+<body>
+<header class="wrap top">
+  <a class="mark" href="#">Khwan</a>
+  <nav aria-label="Page">
+    <a href="#ordering">Ordering</a>
+    <a href="#pass">The pass</a>
+    <a href="#gram">Paying</a>
+    <a href="#safety">Safety</a>
+    <a href="https://github.com/Sam-Rytech/khwan">Code</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <h1>From a Telegram message to the pass, in one tap.</h1>
+    <p class="lead">Khwan is an order rail for small kitchens. Customers order and pay inside Telegram; the cook sees one ticket at a time on Even Realities G2 glasses and marks it ready with a tap. The customer is told straight away.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://t.me/KhwanKitchenBot">Order from the demo kitchen</a>
+      <a class="btn" href="https://github.com/Sam-Rytech/khwan">Read the code</a>
+    </div>
+
+    <div class="rail" aria-label="An order moving from the customer to the pass and back">
+      <div class="stop">
+        <p class="stop-label">The customer types</p>
+        <div class="chat">
+          <div class="bubble me">2 plov, a samsa and 2 green tea pls</div>
+          <div class="bubble bot">Got it. Order #14: 2× Plov, 1× Samsa, 2× Green tea · 118,000 UZS, pay at pickup.</div>
+        </div>
+      </div>
+      <div class="stop">
+        <p class="stop-label">The pass sees one ticket</p>
+        <div class="screen"><img src="img/ticket-new.png" width="576" height="288" alt="Ticket on the glasses: order 14, Oshxona, 1 of 3, 2 plov, 1 samsa, 2 green tea, Telegram, Aziz, 6 minutes ago, unpaid, collect 118,000 UZS. Tap for ready, hold for options."></div>
+      </div>
+      <div class="stop">
+        <p class="stop-label">One tap later</p>
+        <div class="chat">
+          <div class="bubble bot ready">Order #14 is ready. Come to the counter at Oshxona.<br>Pay at pickup: 118,000 UZS cash.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>Small kitchens already run on Telegram.</h2>
+      </div>
+      <div>
+        <p>In a plov house the order system is a phone against the wall: messages, a few calls, a paper slip. The cook at the pass has busy hands and no time to scroll. Orders get missed, customers ask three times if it is ready, and nobody is sure which pickups are still unpaid.</p>
+        <p>Khwan keeps the customer where they already are and gives the pass a screen that needs no hands. The demo kitchen is "Oshxona", a plov house in Tashkent, priced in UZS.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="ordering">
+    <div class="wrap">
+      <h2>Three ways to order, one queue.</h2>
+      <p>Every order lands in the same queue, oldest first, and every reply goes back the way it came.</p>
+      <div class="ways">
+        <div>
+          <h3>Tap the menu</h3>
+          <p>The bot's Menu button opens a Mini App: pick dishes, choose how to pay, done. Telegram's signature is checked before an order exists.</p>
+        </div>
+        <div>
+          <h3>Just type it</h3>
+          <p>"2 plov and a green tea" becomes an order. If any word is unclear the cook gets a CHECK DM ticket instead of a guess. No AI reads the messages.</p>
+        </div>
+        <div class="soon">
+          <h3>Message the shop</h3>
+          <p>With Telegram Business, messages to the kitchen's own account become orders the same way.</p>
+          <p class="tag">Built; needs Telegram Premium on the owner's account.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="pass">
+    <div class="wrap">
+      <h2>One ticket at a time, at a glance.</h2>
+      <p>Tap marks the ticket ready and messages the customer. Swipe moves through the queue. Hold for out of stock, ten more minutes, paid cash, collected or cancel. An unpaid order cannot be handed over.</p>
+      <div class="states">
+        <figure>
+          <div class="screen"><img src="img/ticket-ready-unpaid.png" width="576" height="288" alt="Ticket marked ready, unpaid, collect 118,000 UZS; hold for paid cash."></div>
+          <figcaption>Ready but unpaid: the glasses say what to collect.</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><img src="img/ticket-paid-gram.png" width="576" height="288" alt="Ticket showing paid with Gram."></div>
+          <figcaption>Paid with Gram before cooking.</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><img src="img/ticket-check.png" width="576" height="288" alt="Ticket from a Telegram chat with the note: check DM, 2 plov and a pizza."></div>
+          <figcaption>A message it could not fully read: a person checks it.</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><img src="img/ticket-problem.png" width="576" height="288" alt="Ticket marked problem: out of stock, customer told."></div>
+          <figcaption>Out of stock: the customer has already been told.</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <section id="gram">
+    <div class="wrap split">
+      <div>
+        <h2>Pay with Gram, straight to the shop.</h2>
+        <p>Customers can pay now from their wallet, pay with Gram at pickup through a Pay now button in the "ready" message, or pay cash. Money goes from the customer's wallet to the shop's wallet; Khwan never holds it.</p>
+        <p>Each payment carries its order number. Khwan reads the shop's wallet from the chain every few seconds, and the ticket turns PAID about a second after the payment lands.</p>
+        <p class="tag">Demo on TON testnet, at a fixed demo rate. Testnet coins have no value.</p>
+      </div>
+      <div>
+        <div class="screen"><img src="img/ticket-waiting-gram.png" width="576" height="288" alt="Ticket waiting for a Gram payment of 118,000 UZS."></div>
+        <figcaption>Waiting for the payment; it turns to "PAID · Gram" on its own.</figcaption>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap split">
+      <div>
+        <h2>The staff group stays tidy.</h2>
+        <p>Each order is one message in the kitchen's Telegram group, edited as it moves, with the same buttons as the glasses. No message storm, and anyone on shift can help.</p>
+      </div>
+      <div class="staff" aria-label="Example staff group message">
+        <p><strong>#14 · READY · Oshxona</strong></p>
+        <p>2× Plov, 1× Samsa, 2× Green tea</p>
+        <p>Telegram · Aziz · 14:05 · ready 14:19</p>
+        <p>UNPAID · collect 118,000 UZS</p>
+        <div class="buttons" aria-hidden="true"><span>Paid cash</span><span>Collected</span><span>Cancel</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="safety">
+    <div class="wrap split">
+      <div>
+        <h2>Safe by default.</h2>
+        <p>A hackathon project, run like a small real service.</p>
+      </div>
+      <div>
+        <ul class="plain">
+          <li>Orders only come from real Telegram users; prices are set on the server.</li>
+          <li>No AI reads customer messages; unclear ones go to a person.</li>
+          <li>Payments are non-custodial and testnet only.</li>
+          <li>Finished orders are deleted after 7 days; rate limits stop spam.</li>
+          <li>Tested in the official Even Hub simulator; not yet on G2 hardware.</li>
+          <li>A Lagos branch in NGN is set up; WhatsApp ordering for it is the next step.</li>
+        </ul>
+        <p><a href="https://github.com/Sam-Rytech/khwan/blob/main/docs/SECURITY.md">Read the security notes</a></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built during the hackathon on DoraHacks, 23 to 29 November 2026. Independent project, not affiliated with Telegram, TON or Even Realities.</span>
+    <nav aria-label="Links">
+      <a href="https://github.com/Sam-Rytech/khwan">GitHub</a>
+      <a href="https://t.me/KhwanKitchenBot">Telegram</a>
+      <a href="https://github.com/Sam-Rytech/khwan/blob/main/LICENSE">MIT licence</a>
+    </nav>
+  </div>
+</footer>
+</body>
+</html>
