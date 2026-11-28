@@ -60,13 +60,21 @@ export function startBot(token: string, hub: Hub, orders: Orders, publicUrl: str
   const appUrl = `${publicUrl.replace(/\/$/, '')}/app/`;
 
   bot.command('start', (ctx) => {
-    const kb = publicUrl.startsWith('https://') ? new InlineKeyboard().webApp('Open menu', appUrl) : undefined;
+    const kb = new InlineKeyboard();
+    if (publicUrl.startsWith('https://')) kb.webApp('Open menu', appUrl).row();
+    kb.url('About Khwan', 'https://khwan-kitchen.vercel.app');
     return ctx.reply(
       [
-        `Assalomu alaykum! This is *${branch('tashkent').name}*, plov house in Tashkent.`,
-        'Tap *Open menu* to order. We message you here when it is ready.',
+        `Assalomu alaykum! This is *${branch('tashkent').name}*, a plov house in Tashkent.`,
+        '',
+        '*How to order*',
+        '1. Tap *Open menu*, pick your dishes and how to pay.',
+        '2. Or just type it here, like _2 plov and a green tea_.',
+        '3. We message you in this chat when it is ready. Pay at the counter in cash, or with Gram (TON testnet).',
+        '',
+        '_Kitchen staff: send /pair with the code from the glasses._',
       ].join('\n'),
-      { parse_mode: 'Markdown', reply_markup: kb },
+      { parse_mode: 'Markdown', reply_markup: kb, link_preview_options: { is_disabled: true } },
     );
   });
 
