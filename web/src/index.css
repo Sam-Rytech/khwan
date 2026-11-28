@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis:not(.lenis-autoToggle).lenis-stopped {
+  overflow: clip;
+}
+
+/* ------------------------------------------------------------------
+   Khwan: a kitchen's ticket rail. Warm paper, black glasses, one saffron
+   accent. Display is Archivo pulled narrow and heavy, like a menu board.
+   ------------------------------------------------------------------ */
+@theme {
+  --font-display: "Archivo", "Arial Narrow", sans-serif;
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+
+  --color-paper: #efe9df;
+  --color-paper-2: #e5ddcf;
+  --color-ink: #1d1a16;
+  --color-muted: #6a6357;
+  --color-rule: #cfc5b4;
+  --color-saffron: #c25a14;
+
+  --text-hero: clamp(3.25rem, 9.6vw, 10rem);
+  --text-hero--line-height: 0.86;
+  --text-hero--letter-spacing: -0.01em;
+
+  --text-display: clamp(2.25rem, 5.4vw, 5rem);
+  --text-display--line-height: 0.92;
+  --text-display--letter-spacing: -0.005em;
+
+  --text-lead: clamp(1.0625rem, 1.5vw, 1.375rem);
+  --text-lead--line-height: 1.5;
+  --text-lead--letter-spacing: -0.01em;
+
+  --text-body: clamp(0.9375rem, 1.05vw, 1.0625rem);
+  --text-body--line-height: 1.6;
+  --text-body--letter-spacing: -0.01em;
+
+  --text-label: 0.6875rem;
+  --text-label--line-height: 1.3;
+  --text-label--letter-spacing: 0.14em;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    background: var(--color-paper);
+  }
+  body {
+    margin: 0;
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+  ::selection {
+    background: var(--color-saffron);
+    color: var(--color-paper);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-saffron);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+}
+
+@layer utilities {
+  .h-screen-s {
+    height: 100svh;
+  }
+  .tnum {
+    font-variant-numeric: tabular-nums;
+  }
+  /* Menu-board display: narrow, heavy, upright. */
+  .board {
+    font-family: var(--font-display);
+    font-stretch: 68%;
+    font-variation-settings: "wdth" 68;
+    font-weight: 850;
+    text-transform: uppercase;
+  }
+  .board-soft {
+    font-family: var(--font-display);
+    font-variation-settings: "wdth" 80;
+    font-weight: 700;
+  }
+  /* The G2 display: green on black. */
+  .lens {
+    background: #000;
+    color: #00ff00;
+    font-family: var(--font-mono);
+  }
+
+  .js [data-reveal] {
+    opacity: 0;
+    transform: translate3d(0, 24px, 0);
+    transition:
+      opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1),
+      transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .js [data-reveal].is-in {
+    opacity: 1;
+    transform: none;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .js [data-reveal] {
+      transform: none;
+      transition: opacity 0.01s;
+    }
+  }
+}
+
+@keyframes beat-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+}
+@keyframes bubble-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.96);
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+}
+.enter {
+  animation: rise 1.2s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.bubble {
+  animation: bubble-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .enter,
+  .bubble {
+    animation: none;
+  }
+}
+@keyframes coin {
+  0% {
+    left: 0;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    left: calc(100% - 0.75rem);
+    opacity: 0;
+  }
+}
