@@ -7,6 +7,7 @@ import { enableKeyboardMirror, onGesture } from './g2/input';
 import { clearDeviceToken, getDeviceToken, pairingScreen, setDeviceToken } from './g2/pairing';
 import { invalidate, render, setMirrorElement } from './g2/screen';
 import { defaultWsUrl, Socket } from './g2/socket';
+import { mountPhone, renderPhone } from './phone';
 import { emptyScreen, messageScreen, ticketScreen } from './screens/ticket';
 
 const APP = 'khwan';
@@ -42,6 +43,7 @@ function showFlash(text: string, ms = 2500) {
 }
 
 function draw() {
+  renderPhone({ mode, online: socket.open, bot: BOT, code: pairCode, fresh: fresh.state, branchName, tickets, selectedId });
   const f = flash && flash.until > Date.now() ? flash.text : undefined;
   if (mode === 'pairing') return void render(pairingScreen({ app: 'Khwan', bot: BOT, code: pairCode }));
   if (mode !== 'queue') return void render(messageScreen('KHWAN', socket.open ? 'Syncing…' : 'Connecting to kitchen server…'));
@@ -139,7 +141,9 @@ onGesture((g) => {
 
 async function boot() {
   await initBridge();
+  mountPhone(document.getElementById('phone'));
   if (isMirrorMode()) {
+    document.getElementById('mirror-wrap')?.removeAttribute('hidden');
     setMirrorElement(document.getElementById('mirror'));
     enableKeyboardMirror();
   }

@@ -3,16 +3,61 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#efe9df" />
     <title>Khwan</title>
     <style>
-      body { font: 14px/1.4 system-ui, sans-serif; background: #111; color: #ddd; margin: 16px; }
-      pre { white-space: pre-wrap; color: #7f7; }
+      :root { --paper: #efe9df; --paper-2: #e5ddcf; --ink: #1d1a16; --muted: #6a6357; --rule: #cfc5b4; --saffron: #c25a14; --ok: #2f7a3e; }
+      * { box-sizing: border-box; }
+      html, body { background: var(--paper); }
+      body { margin: 0; color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+      main { max-width: 34rem; margin: 0 auto; padding: 16px 16px 32px; display: grid; gap: 12px; }
+      .eyebrow, .chip, .foot, code, .code, .pay, .tag, .no { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      .top { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 10px; border-bottom: 3px solid var(--ink); }
+      .mark { display: inline-flex; align-items: center; gap: 9px; font: 800 19px/1 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0.1em; }
+      .mark i { width: 9px; height: 15px; background: var(--saffron); box-shadow: -4px -3px 0 -1px var(--ink); }
+      .chip { display: inline-flex; align-items: center; gap: 8px; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; background: var(--paper-2); }
+      .chip i { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+      .chip.ok { color: var(--ok); } .chip.ok i { background: var(--ok); }
+      .chip.warn { color: var(--saffron); } .chip.warn i { background: var(--saffron); }
+      .panel { background: #fff; border-radius: 18px; padding: 16px; box-shadow: 0 1px 0 rgba(0,0,0,0.06); }
+      .eyebrow { margin: 0; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--saffron); }
+      .head { display: flex; align-items: baseline; justify-content: space-between; padding-bottom: 10px; border-bottom: 1px solid var(--rule); }
+      .count { margin: 0; color: var(--muted); } .count b { color: var(--ink); font-size: 22px; font-variant-numeric: tabular-nums; }
+      .queue, .steps { margin: 0; padding: 0; list-style: none; }
+      .queue li { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+      .queue li:last-child { border-bottom: 0; }
+      .queue li.on { box-shadow: inset 3px 0 0 var(--saffron); padding-left: 10px; }
+      .no { font-weight: 600; font-size: 15px; }
+      .what small { display: block; color: var(--muted); font-size: 12px; }
+      .tag { align-self: start; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 7px; border-radius: 4px; background: var(--paper-2); }
+      .tag.ready { background: var(--ink); color: var(--paper); } .tag.problem { background: var(--saffron); color: #fff; }
+      .pay { grid-column: 2 / -1; font-size: 12px; color: var(--saffron); }
+      .pay.paid { color: var(--ok); }
+      .empty { color: var(--muted); padding-top: 12px !important; display: block !important; }
+      .muted { margin: 0; color: var(--muted); }
+      .code { margin: 8px 0 12px; font-size: 40px; letter-spacing: 0.08em; font-variant-numeric: tabular-nums; }
+      .steps { display: grid; gap: 10px; counter-reset: s; } .steps li { counter-increment: s; padding-left: 28px; position: relative; }
+      .steps li::before { content: counter(s); position: absolute; left: 0; top: 1px; width: 19px; height: 19px; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 11px; display: grid; place-items: center; }
+      code { color: var(--saffron); }
+      .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+      .btn { appearance: none; border: 1px solid rgba(29,26,22,0.25); background: transparent; color: var(--ink); font: 500 14px/1 system-ui, sans-serif; padding: 12px 16px; border-radius: 999px; text-decoration: none; cursor: pointer; }
+      .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+      .btn:focus-visible, a:focus-visible { outline: 2px solid var(--saffron); outline-offset: 2px; }
+      .hint { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+      .foot { margin-top: 8px; color: var(--muted); font-size: 11px; letter-spacing: 0.04em; }
+      .foot a { color: var(--ink); }
+      #mirror-wrap { margin-top: 8px; }
+      #mirror { margin: 0; white-space: pre-wrap; background: #000; color: #00ff00; border-radius: 8px; padding: 12px; font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace; }
     </style>
   </head>
   <body>
-    <h3>Khwan</h3>
-    <p>Order rail for the pass. The glasses show the live queue.</p>
-    <pre id="mirror"></pre>
+    <main>
+      <div id="phone"><p class="muted">Starting Khwan…</p></div>
+      <section id="mirror-wrap" hidden>
+        <p class="eyebrow">What the glasses show (browser preview)</p>
+        <pre id="mirror"></pre>
+      </section>
+    </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
