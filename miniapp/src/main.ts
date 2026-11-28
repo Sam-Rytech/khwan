@@ -12,6 +12,7 @@ interface TgWebApp {
   initData: string;
   ready(): void;
   expand(): void;
+  close(): void;
   HapticFeedback?: { impactOccurred(s: string): void; notificationOccurred(s: string): void };
   MainButton: {
     setText(t: string): void;
@@ -21,6 +22,7 @@ interface TgWebApp {
     disable(): void;
     showProgress(leaveActive?: boolean): void;
     hideProgress(): void;
+    setParams?(p: { color?: string; text_color?: string }): void;
     onClick(fn: () => void): void;
     offClick(fn: () => void): void;
   };
@@ -37,7 +39,7 @@ interface MenuView {
   name: string;
   city: string;
   currency: string;
-  menu: { sku: string; name: string; price: number }[];
+  menu: { sku: string; name: string; price: number; desc?: string }[];
   gram: { enabled: boolean; rate: number };
 }
 
@@ -130,41 +132,59 @@ function setBusy(b: boolean) {
 // ---------------- menu screen ----------------
 
 function payOption(value: PayMode, title: string, sub: string, off: boolean) {
-  return `<label class="${off ? 'off' : ''}"><input type="radio" name="pay" value="${value}" ${payMode === value ? 'checked' : ''} ${off ? 'disabled' : ''}/>
-    <span>${title}<small>${sub}</small></span></label>`;
+  const on = payMode === value && !off;
+  return `<label class="${off ? 'off' : ''}${on ? ' on' : ''}"><input type="radio" name="pay" value="${value}" ${payMode === value ? 'checked' : ''} ${off ? 'disabled' : ''}/>
+    <span><b>${title}</b><small>${sub}</small></span></label>`;
 }
 
 function renderMenu(error = '') {
   const g = menu.gram;
   const gramSub = (s: string) => (g.enabled ? s : 'Not set up yet.');
+  const n = count();
+  const lines = menu.menu
+    .filter((m) => cart.get(m.sku))
+    .map((m) => `<li><span>${cart.get(m.sku)}× ${esc(m.name)}</span><span>${fmt(cart.get(m.sku)! * m.price)}</span></li>`)
+    .join('');
+  const gramLine = payMode !== 'pickup_cash' && g.enabled && n ? `<div class="gram">≈ ${gramOf(total())} Gram · testnet, demo rate</div>` : '';
   root.innerHTML = `
-    <header><h1>${esc(menu.name)}</h1><p>${esc(menu.city)} · order ahead, pick up at the counter</p></header>
+    <header>
+      <p class="eyebrow">Order ahead · pick up at the counter</p>
+      <h1 class="board">${esc(menu.name)}</h1>
+      <p class="sub">${esc(menu.city)} · we message you here when it’s ready</p>
+    </header>
     <ul class="menu">
       ${menu.menu
         .map((m) => {
           const q = cart.get(m.sku) ?? 0;
-          return `<li class="item">
-            <div class="info"><div class="name">${esc(m.name)}</div><div class="price">${fmt(m.price)}</div></div>
+          return `<li class="item${q ? ' in' : ''}">
+            <div class="info"><div class="name">${esc(m.name)}</div>${m.desc ? `<div class="desc">${esc(m.desc)}</div>` : ''}<div class="price">${fmt(m.price)}</div></div>
             <div class="stepper">
-              ${q ? `<button data-sku="${m.sku}" data-d="-1" aria-label="Remove one ${esc(m.name)}">−</button><span class="qty">${q}</span>` : ''}
+              ${q ? `<button data-sku="${m.sku}" data-d="-1" aria-label="Remove one ${esc(m.name)}">−</button><span class="qty" aria-label="${q} in order">${q}</span>` : ''}
               <button class="add" data-sku="${m.sku}" data-d="1" aria-label="Add ${esc(m.name)}">+</button>
             </div>
           </li>`;
         })
         .join('')}
     </ul>
-    <h2>Payment</h2>
-    <div class="pay">
-      ${payOption('pickup_cash', 'Pay at pickup, cash', 'Pay at the counter when you collect.', false)}
-      ${payOption('pickup_gram', 'Pay at pickup, Gram', gramSub('We send a “Pay now” button when it is ready. Cash works too.'), !g.enabled)}
-      ${payOption('prepay_gram', 'Pay now with Gram', gramSub('Pay from your wallet now; the kitchen sees PAID.'), !g.enabled)}
-      ${g.enabled ? `<p class="note">Gram on TON <b>testnet</b> · demo rate 1 Gram = ${fmt(g.rate)}</p>` : ''}
+    <h2 class="board">Your order</h2>
+    <div class="summary">
+      ${n ? `<ul>${lines}</ul><div class="tot"><span>Total</span><span>${fmt(total())}</span></div>${gramLine}` : '<p class="empty">Tap + to add dishes.</p>'}
     </div>
-    <div class="total"><span>Total</span><span>${count() ? fmt(total()) + (payMode !== 'pickup_cash' && g.enabled ? ` ≈ ${gramOf(total())} Gram` : '') : '—'}</span></div>
+    <h2 class="board">How to pay</h2>
+    <div class="pay">
+      ${payOption('pickup_cash', 'Cash at pickup', 'Pay at the counter when you collect.', false)}
+      ${payOption('pickup_gram', 'Gram at pickup', gramSub('A “Pay now” button comes with the “ready” message. Cash works too.'), !g.enabled)}
+      ${payOption('prepay_gram', 'Pay now with Gram', gramSub('Pay from your wallet now; the kitchen sees PAID.'), !g.enabled)}
+      ${
+        payMode !== 'pickup_cash' && g.enabled
+          ? `<p class="hintbox"><b>Needs a TON wallet on testnet.</b> Tonkeeper or MyTonWallet, with testnet switched on. No wallet? Choose cash: it reaches the same kitchen.</p>`
+          : ''
+      }
+      ${g.enabled ? `<p class="note">Gram on TON testnet · demo rate 1 Gram = ${fmt(g.rate)}. Testnet coins have no value.</p>` : ''}
+    </div>
     <div class="err" role="alert">${esc(error)}</div>`;
-  const n = count();
   mainAction = checkout;
-  setButton(n ? `${payMode === 'prepay_gram' ? 'Order & pay' : 'Order'} ${n} item${n > 1 ? 's' : ''} · ${fmt(total())}` : null, n > 0);
+  setButton(n ? `${payMode === 'prepay_gram' ? 'Order & pay' : 'Place order'} · ${n} item${n > 1 ? 's' : ''} · ${fmt(total())}` : null, n > 0);
 }
 
 root.addEventListener('click', (e) => {
@@ -217,15 +237,25 @@ async function checkout() {
 function renderDone(code: string, line: string, pay: 'none' | 'sent') {
   const msg =
     pay === 'sent'
-      ? 'Payment sent. The kitchen sees PAID as soon as it lands on chain (a few seconds).'
-      : 'We’ll message you in this chat when it’s ready.';
+      ? 'Payment sent. The kitchen sees PAID as soon as it lands on chain, usually within seconds.'
+      : 'It’s on the kitchen’s screen now. We’ll message you in this chat when it’s ready.';
   root.innerHTML = `<div class="done">
-      <p>Your order</p>
-      <div class="code">${esc(code)}</div>
-      <p>${esc(line)}</p>
-      <p style="color:var(--hint)">${msg}</p>
+      <p class="label">${pay === 'sent' ? 'Paid' : 'Order placed'}</p>
+      <div class="code board">${esc(code)}</div>
+      <p class="line">${esc(line)}</p>
+      <p class="what">${msg}</p>
+      <p class="rail" aria-label="Order sent to the kitchen; next: ready"><span class="on">Sent</span><i></i><span class="on">Kitchen</span><i></i><span>Ready</span></p>
+      ${menu ? '<button class="linkbtn" type="button" id="again">Order something else</button>' : ''}
     </div>`;
-  setButton(null);
+  root.querySelector('#again')?.addEventListener('click', () => {
+    payMode = 'pickup_cash';
+    renderMenu();
+    window.scrollTo(0, 0);
+  });
+  if (inTelegram) {
+    mainAction = () => tg!.close();
+    setButton('Back to chat');
+  } else setButton(null);
 }
 
 let offWallet: (() => void) | null = null;
@@ -233,10 +263,10 @@ let offWallet: (() => void) | null = null;
 /** Pay screen: shows the wallet state and offers exactly one next tap. */
 async function renderPay(code: string, total: number, currency: string, p: PayRequest) {
   root.innerHTML = `<div class="done">
-      <p>Pay for order</p>
-      <div class="code">${esc(code)}</div>
-      <p>${fmt(total, currency)} ≈ <b>${esc(p.amountLabel)}</b></p>
-      <p style="color:var(--hint)">TON testnet · demo rate · goes straight to the shop’s wallet</p>
+      <p class="label">Pay for order</p>
+      <div class="code board">${esc(code)}</div>
+      <p class="line">${fmt(total, currency)} ≈ ${esc(p.amountLabel)}</p>
+      <p class="what">TON testnet, demo rate. It goes straight from your wallet to the shop’s wallet.</p>
       <p id="wallet" class="note"></p>
       <div class="err" role="alert"></div>
     </div>`;
@@ -297,7 +327,7 @@ async function openPayPage(orderId: number) {
     { initData: tg?.initData ?? '' },
   );
   if (!r.ok || !r.pay) {
-    root.innerHTML = `<div class="done"><p>${r.paid ? 'Already paid' : 'Payment unavailable'}</p><p style="color:var(--hint)">${esc(r.error ?? '')}</p></div>`;
+    root.innerHTML = `<div class="done"><p class="label">${r.paid ? 'Already paid' : 'Payment unavailable'}</p><p class="what">${esc(r.error ?? '')}</p></div>`;
     return setButton(null);
   }
   return renderPay(r.code!, r.total!, r.currency!, r.pay);
@@ -306,6 +336,7 @@ async function openPayPage(orderId: number) {
 async function boot() {
   tg?.ready();
   tg?.expand();
+  tg?.MainButton.setParams?.({ color: '#c25a14', text_color: '#ffffff' });
   const run = () => mainAction();
   if (inTelegram) tg!.MainButton.onClick(run);
   fallback.addEventListener('click', run);

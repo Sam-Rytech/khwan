@@ -5,49 +5,78 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <title>Oshxona · Menu</title>
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75,800&display=swap" rel="stylesheet" />
     <style>
+      /* Khwan look (paper, ink, saffron) by default; Telegram's own theme wins for
+         background and text, so dark mode stays dark. Saffron stays the accent. */
       :root {
-        --bg: var(--tg-theme-bg-color, #fbf7f0);
-        --bg2: var(--tg-theme-secondary-bg-color, #f2ebdf);
-        --text: var(--tg-theme-text-color, #1f1a14);
-        --hint: var(--tg-theme-hint-color, #8a7f70);
-        --accent: var(--tg-theme-button-color, #b5541c);
-        --accent-text: var(--tg-theme-button-text-color, #ffffff);
-        --line: color-mix(in srgb, var(--text) 10%, transparent);
+        --bg: var(--tg-theme-bg-color, #efe9df);
+        --card: var(--tg-theme-section-bg-color, var(--tg-theme-secondary-bg-color, #ffffff));
+        --bg2: var(--tg-theme-secondary-bg-color, #e5ddcf);
+        --text: var(--tg-theme-text-color, #1d1a16);
+        --hint: var(--tg-theme-hint-color, #6a6357);
+        --accent: #c25a14;
+        --accent-text: #ffffff;
+        --line: color-mix(in srgb, var(--text) 12%, transparent);
+        --board: "Archivo", "Arial Narrow", system-ui, sans-serif;
       }
       * { box-sizing: border-box; }
       html, body { margin: 0; background: var(--bg); color: var(--text); }
-      body { font: 16px/1.4 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; padding: 0 16px 120px; }
-      header { padding: 20px 0 12px; }
-      header h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; }
-      header p { margin: 2px 0 0; color: var(--hint); font-size: 14px; }
+      body { font: 16px/1.45 -apple-system, system-ui, 'Segoe UI', Roboto, sans-serif; padding: 0 16px 120px; -webkit-font-smoothing: antialiased; }
+      .board { font-family: var(--board); font-variation-settings: "wdth" 75; font-weight: 800; text-transform: uppercase; letter-spacing: 0; }
+      header { padding: 22px 0 16px; border-bottom: 3px solid var(--text); margin-bottom: 4px; }
+      header .eyebrow { margin: 0 0 6px; font: 500 11px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+      header h1 { margin: 0; font-size: 44px; line-height: 0.9; }
+      header p.sub { margin: 8px 0 0; color: var(--hint); font-size: 14px; }
       .menu { list-style: none; margin: 0; padding: 0; }
       .item { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
       .item .info { flex: 1; min-width: 0; }
-      .item .name { font-weight: 600; }
-      .item .price { color: var(--hint); font-size: 14px; font-variant-numeric: tabular-nums; }
-      .stepper { display: flex; align-items: center; gap: 4px; }
+      .item .name { font-weight: 650; font-size: 17px; }
+      .item .desc { color: var(--hint); font-size: 13.5px; line-height: 1.35; margin-top: 2px; }
+      .item .price { margin-top: 4px; font: 500 13px/1 ui-monospace, Menlo, monospace; font-variant-numeric: tabular-nums; }
+      .item.in .name::after { content: ""; display: inline-block; width: 7px; height: 7px; margin-left: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+      .stepper { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
       .stepper button {
-        width: 36px; height: 36px; border-radius: 10px; border: 0; font-size: 20px; line-height: 1;
+        width: 38px; height: 38px; border-radius: 999px; border: 0; font-size: 20px; line-height: 1;
         background: var(--bg2); color: var(--text); cursor: pointer;
       }
-      .stepper button.add { background: var(--accent); color: var(--accent-text); }
-      .stepper .qty { min-width: 24px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
-      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--hint); margin: 24px 0 8px; }
+      .stepper button.add { background: var(--text); color: var(--bg); }
+      .stepper .qty { min-width: 24px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+      .stepper button:focus-visible, .pay label:focus-within, .linkbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+      h2 { font-size: 26px; line-height: 1; margin: 28px 0 10px; }
+      .summary { background: var(--card); border-radius: 16px; padding: 12px 14px; }
+      .summary li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; font-variant-numeric: tabular-nums; }
+      .summary ul { list-style: none; margin: 0; padding: 0; }
+      .summary .tot { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; font-weight: 700; display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+      .summary .gram { color: var(--hint); font-size: 13px; text-align: right; }
       .pay label {
-        display: flex; gap: 10px; align-items: flex-start; padding: 12px; border-radius: 12px;
-        background: var(--bg2); margin-bottom: 8px; cursor: pointer;
+        display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px;
+        background: var(--card); margin-bottom: 8px; cursor: pointer; border: 2px solid transparent;
       }
+      .pay label.on { border-color: var(--accent); }
+      .pay input { accent-color: var(--accent); margin-top: 3px; }
       .pay label.off { opacity: 0.5; cursor: default; }
-      .pay small { display: block; color: var(--hint); }
-      .total { display: flex; justify-content: space-between; font-weight: 600; margin-top: 16px; font-variant-numeric: tabular-nums; }
+      .pay b { font-weight: 650; }
+      .pay small { display: block; color: var(--hint); font-size: 13px; }
+      .hintbox { margin: 2px 0 8px; padding: 10px 12px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); font-size: 13px; color: var(--text); }
+      .hintbox b { color: var(--accent); }
+      .empty { color: var(--hint); font-size: 14px; margin: 0; }
       #fallback {
-        position: fixed; left: 16px; right: 16px; bottom: 16px; height: 52px; border: 0; border-radius: 14px;
+        position: fixed; left: 16px; right: 16px; bottom: 16px; height: 52px; border: 0; border-radius: 999px;
         background: var(--accent); color: var(--accent-text); font-size: 17px; font-weight: 600; display: none;
       }
       #fallback:disabled { opacity: 0.5; }
-      .done { text-align: center; padding-top: 72px; }
-      .done .code { font-size: 56px; font-weight: 700; letter-spacing: -0.02em; }
+      .done { text-align: center; padding-top: 56px; }
+      .done .label { margin: 0; font: 500 11px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+      .done .code { font-size: 104px; line-height: 0.9; margin: 10px 0 6px; }
+      .done .line { font-weight: 600; font-variant-numeric: tabular-nums; }
+      .done .what { color: var(--hint); max-width: 22rem; margin: 8px auto 0; }
+      .rail { display: flex; align-items: center; gap: 8px; justify-content: center; margin: 22px 0 0; font: 500 11px/1 ui-monospace, Menlo, monospace; letter-spacing: 0.1em; text-transform: uppercase; color: var(--hint); }
+      .rail i { width: 28px; height: 2px; background: var(--line); }
+      .rail .on { color: var(--accent); }
+      .linkbtn { display: inline-block; margin-top: 24px; background: none; border: 1px solid var(--line); color: var(--text); border-radius: 999px; padding: 11px 18px; font: 500 15px/1 system-ui, sans-serif; cursor: pointer; }
       .err { color: #c0392b; font-size: 14px; min-height: 20px; margin-top: 8px; }
       .note { color: var(--hint); font-size: 13px; margin: 4px 2px 0; }
     </style>

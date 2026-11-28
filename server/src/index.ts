@@ -94,7 +94,7 @@ app.get('/api/menu/:branchId', async (req, reply) => {
     name: b.name,
     city: b.city,
     currency: b.currency,
-    menu: b.menu.map(({ sku, name, price }) => ({ sku, name, price })),
+    menu: b.menu.map(({ sku, name, price, desc }) => ({ sku, name, price, desc: desc ?? '' })),
     gram: { enabled: gramEnabled(), rate: DEMO_RATE[b.currency] },
   };
 });
