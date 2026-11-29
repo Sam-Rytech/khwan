@@ -6,6 +6,7 @@
 export const links = {
   bot: 'https://t.me/KhwanKitchenBot',
   code: 'https://github.com/Sam-Rytech/khwan',
+  video: 'https://youtu.be/QOXFAj79txQ',
   security: 'https://github.com/Sam-Rytech/khwan/blob/main/docs/SECURITY.md',
   licence: 'https://github.com/Sam-Rytech/khwan/blob/main/LICENSE',
 };
@@ -25,6 +26,7 @@ export const hero = {
   caption: 'A ticket at the pass, captured in the Even Hub simulator.',
   primary: 'Order from the demo kitchen',
   secondary: 'Read the code',
+  video: 'Watch the demo (1:16)',
   clocks: [
     {city: 'Tashkent', offset: 5},
     {city: 'Lagos', offset: 1},

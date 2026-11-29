@@ -120,6 +120,7 @@ export function Hero() {
                 {hero.primary}
               </Pill>
               <Pill href={links.code}>{hero.secondary}</Pill>
+            <Pill href={links.video}>{hero.video}</Pill>
             </div>
           </div>
           <dl className="flex gap-8 font-mono text-label text-muted uppercase">
@@ -308,6 +309,9 @@ export function Closing() {
         </a>
         <a href={links.code} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-medium ring-1 ring-paper/30 transition-colors duration-200 hover:ring-paper">
           {hero.secondary} <span aria-hidden="true">→</span>
+        </a>
+        <a href={links.video} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full px-5 py-3 text-[0.9375rem] font-medium ring-1 ring-paper/30 transition-colors duration-200 hover:ring-paper">
+          {hero.video} <span aria-hidden="true">→</span>
         </a>
       </div>
       <div className="mt-14 overflow-hidden" aria-hidden="true">

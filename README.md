@@ -8,7 +8,7 @@ Built during the hackathon on DoraHacks (23–29 Nov 2026); first commit 26 Nov 
 
 Independent project, not affiliated with Telegram, TON or Even Realities. Gram payments run on testnet; testnet coins have no value.
 
-Website: https://khwan-kitchen.vercel.app · `Demo video: <link>` · Bot: [@KhwanKitchenBot](https://t.me/KhwanKitchenBot) · Mini App: https://khwan.fly.dev/app/
+Website: https://khwan-kitchen.vercel.app · [Demo video](https://youtu.be/QOXFAj79txQ) · Bot: [@KhwanKitchenBot](https://t.me/KhwanKitchenBot) · Mini App: https://khwan.fly.dev/app/
 
 ---
 
